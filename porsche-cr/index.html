@@ -302,7 +302,7 @@ if (ALU) {
   var ast = {f:['ko','● Povinné – originál (není na volném trhu)'], o:['m','○ Povinné – originál (i na volném trhu)']};
   var arows = ALU.items.map(function(it){
     return '<div class="eq search-row'+(it.g?' alu-g':'')+'"><div class="code">Al+</div><div><div class="nm">'+esc(it.name)+'</div>'
-      + '<div class="vas"><span>'+esc(it.vas)+'</span></div><div class="ase">Obj. č. '+esc(it.ase)+'</div>'
+      + '<div class="vas">'+vasLink(it.vas)+'</div><div class="ase">Obj. č. '+esc(it.ase)+'</div>'
       + (it.note ? '<div class="anote">'+esc(it.note)+'</div>' : '') + (it.alt ? '<div class="aalt">Alternativa: '+esc(it.alt)+'</div>' : '')
       + '</div><div class="badges"><span class="st '+ast[it.st][0]+'">'+ast[it.st][1]+'</span>'
       + (it.g ? '<span class="st o">š – nemusí být ve vlastnictví</span>' : '') + (it.chg ? '<span class="st '+(it.chg==='nové'?'t':'c')+'">'+esc(it.chg)+'</span>' : '') + '</div></div>';
