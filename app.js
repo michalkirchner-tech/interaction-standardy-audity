@@ -8,6 +8,7 @@ import { openGallery } from "./js/gallery.js?v=20261121c";
 import { openPreview } from "./js/preview.js?v=20261121c";
 import { renderMultibrand } from "./js/multibrand.js?v=20261121c";
 import { renderKpi } from "./js/kpi.js?v=20261121c";
+import { renderObrat } from "./js/obrat.js?v=20261204b";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
 import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261121c";
 
@@ -96,7 +97,7 @@ function renderUserBox() {
   const name = profile.full_name || profile.email;
   userBox.innerHTML = `
     <span class="user-name" title="${esc(profile.email)}">${esc(name)}</span>
-    ${profile.role === "admin" ? `<a class="btn-backup btn-kpi" href="#kpi" title="KPI servisních partnerů">📊<span class="bk-txt"> KPI</span><span class="kpi-badge-n" id="kpiBadge" hidden></span></a><a class="btn-backup" href="#uzivatele" title="Registrovaní uživatelé">👥<span class="bk-txt"> Uživatelé</span></a><a class="btn-backup" href="#zalohy" title="Zálohy dat">💾<span class="bk-txt"> Zálohy</span></a><span class="badge-admin">Admin</span>` : ""}
+    ${profile.role === "admin" ? `<a class="btn-backup btn-kpi" href="#kpi" title="KPI servisních partnerů">📊<span class="bk-txt"> KPI</span><span class="kpi-badge-n" id="kpiBadge" hidden></span></a><a class="btn-backup btn-kpi" href="#obrat" title="Obrat střediska 104">💰<span class="bk-txt"> Obrat 104</span></a><a class="btn-backup" href="#uzivatele" title="Registrovaní uživatelé">👥<span class="bk-txt"> Uživatelé</span></a><a class="btn-backup" href="#zalohy" title="Zálohy dat">💾<span class="bk-txt"> Zálohy</span></a><span class="badge-admin">Admin</span>` : ""}
     <button type="button" class="btn-logout" id="btnLogout">Odhlásit</button>`;
   if (profile.role === "admin") updateKpiBadge();
   document.getElementById("btnLogout").onclick = async () => { await supabase.auth.signOut(); profile = null; location.hash = ""; renderAuth(); };
@@ -324,6 +325,7 @@ function route() {
   if (id === "zalohy" && profile.role === "admin") renderBackups(app);
   else if (id === "uzivatele" && profile.role === "admin") renderUsers(app, profile);
   else if (id === "kpi" && profile.role === "admin") renderKpi(app);
+  else if (id === "obrat" && profile.role === "admin") renderObrat(app);
   else if (id === "vysledky") renderResultsHome();
   else if (id === "multibrand") renderMultibrand(app);
   else if (id === "skoleni") renderTrainingHome(app, attachTilt, profile);
