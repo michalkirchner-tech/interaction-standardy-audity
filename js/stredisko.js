@@ -41,7 +41,7 @@ function draw() {
   const yl = [...new Set([...rev.map(i => i.year), ...yrs.map(r => r.year), ...cost.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const tot = SERVICES.reduce((t, s) => t + revActual(year, s.id), 0);
   const ptot = SERVICES.reduce((t, s) => t + (revPlan(year, s.id) || 0), 0);
-  const yc = cost.filter(i => i.year === year), ctot = sumOf(yc), cp = costPlan(cplans, year);
+  const yc = cost.filter(i => i.year === year), ctot = sumOf(yc), cp = costPlan(cplans, year), lastC = sumOf(cost.filter(i => i.year === year - 1));
   const pct = ptot ? Math.round(tot / ptot * 100) : null;
   // měsíční řady
   const rm = MON.map((_, k) => sumOf(rev.filter(i => i.year === year && i.month === k + 1)));
@@ -66,10 +66,15 @@ function draw() {
         ${p ? `<div class="ob-bar"><i style="width:${Math.min(a / p, 1) * 100}%;background:${s.color}"></i></div>` : ""}</div>`; }).join("")}</div>
 
     <h3 class="st-h"><span class="st-sw" style="background:${C_COST}"></span>Náklady ${year}</h3>
-    ${yc.length ? `<div class="ob-cards st-cards st-c5">
-      <div class="ob-card st-ctot"><div class="ob-cn">Náklady celkem</div><div class="ob-cv">${kc(ctot)}</div>
-        <div class="ob-cp">${cp ? `${costPlanText(ctot, cp, kc)} · <b class="${ctot <= cp ? "ob-ok" : "ob-bad"}">${Math.round(ctot / cp * 100)} %</b>` : `${yc.length} výdejek · plán nezadán`}</div>
-        ${cp ? `<div class="ob-bar"><i style="width:${Math.min(ctot / cp, 1) * 100}%;background:${ctot <= cp ? "#2e9e5b" : "#E91929"}"></i></div>` : ""}</div>
+    ${yc.length ? `<div class="ob-hero">
+      <div><div class="ob-hl">Náklady celkem</div><div class="ob-hv">${kc(ctot)}</div>
+        <div class="ob-hp">${costPlanText(ctot, cp, kc)}</div>
+        <div class="ob-hp">${yc.length} výdejek · průměr ${kc(ctot / new Set(yc.map(i => i.month)).size)} za měsíc s výdejkou</div></div>
+      <div class="ob-ring nk-ring${cp && ctot > cp ? " over" : ""}" style="--p:${cp ? Math.min(ctot / cp * 100, 100) : 0}">${cp ? `<b>${Math.round(ctot / cp * 100)} %</b><small>plánu</small>` : ""}</div>
+      <div class="ob-hs"><div class="ob-hl">Rok ${year - 1}</div><div class="ob-hv2">${lastC ? kc(lastC) : "–"}</div>
+        <div class="ob-hp">${lastC ? (ctot <= lastC ? `letos zatím o <b class="ob-ok">${kc(lastC - ctot)}</b> méně` : `letos o <b class="ob-bad">${kc(ctot - lastC)}</b> víc`) : "za loňský rok nejsou náklady zadané"}</div></div>
+    </div>` : ""}
+    ${yc.length ? `<div class="ob-cards st-cards">
       ${CATS.map(c => { const v = sumOf(yc.filter(i => i.category === c.id)); return `<div class="ob-card" style="border-top-color:${c.color}"><div class="ob-cn">${c.name}</div><div class="ob-cv">${kc(v)}</div>
         <div class="ob-cp">${ctot ? Math.round(v / ctot * 100) : 0} % nákladů</div><div class="ob-bar"><i style="width:${ctot ? v / ctot * 100 : 0}%;background:${c.color}"></i></div></div>`; }).join("")}
     </div>` : `<div class="empty">Za rok ${year} nejsou zadané žádné náklady.</div>`}
@@ -108,18 +113,18 @@ function draw() {
 function pigSvg(mode) {
   const coin = (cls, x) => `<g class="st-coin ${cls}"><circle r="11" fill="#F6C343" stroke="#C9962A" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="9" font-weight="700" fill="#8A6414">Kč</text></g>`;
   return `<svg class="st-svg" viewBox="0 0 220 200" aria-hidden="true">
-    <g class="st-body">
-      <ellipse cx="110" cy="190" rx="62" ry="6" fill="rgba(0,0,0,.08)"/>
+    <ellipse class="st-shadow" cx="110" cy="190" rx="62" ry="6" fill="rgba(0,0,0,.08)"/>
+    <g class="st-float"><g class="st-body">
       <rect x="62" y="150" width="18" height="34" rx="7" fill="#E98AA5"/><rect x="138" y="150" width="18" height="34" rx="7" fill="#E98AA5"/>
-      <path d="M182 112c14-4 18 10 8 14s-6 14 4 10" fill="none" stroke="#E98AA5" stroke-width="5" stroke-linecap="round"/>
+      <path class="st-tail" d="M182 112c14-4 18 10 8 14s-6 14 4 10" fill="none" stroke="#E98AA5" stroke-width="5" stroke-linecap="round"/>
       <ellipse cx="110" cy="118" rx="76" ry="56" fill="#F7A8BE"/>
-      <path d="M58 78 L64 48 L86 70 Z" fill="#E98AA5"/>
+      <path class="st-ear" d="M58 78 L64 48 L86 70 Z" fill="#E98AA5"/>
       <ellipse cx="44" cy="122" rx="20" ry="16" fill="#E98AA5"/>
       <ellipse cx="38" cy="122" rx="3.5" ry="5" fill="#B8566F"/><ellipse cx="50" cy="122" rx="3.5" ry="5" fill="#B8566F"/>
-      <circle cx="72" cy="100" r="6" fill="#2b2b2b"/><circle cx="74" cy="98" r="2" fill="#fff"/>
+      <g class="st-eye"><circle cx="72" cy="100" r="6" fill="#2b2b2b"/><circle cx="74" cy="98" r="2" fill="#fff"/></g>
       <rect x="96" y="64" width="34" height="7" rx="3.5" fill="#B8566F"/>
       ${mode === "out" ? `<ellipse cx="114" cy="173" rx="14" ry="4" fill="#B8566F"/>` : ""}
-    </g>
+    </g></g>
     ${mode === "in" ? coin("c1", 113) + coin("c2", 113) + coin("c3", 113) : coin("o1", 114) + coin("o2", 114) + coin("o3", 114)}
   </svg>`;
 }

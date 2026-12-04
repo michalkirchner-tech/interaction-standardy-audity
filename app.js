@@ -10,7 +10,7 @@ import { renderMultibrand } from "./js/multibrand.js?v=20261121c";
 import { renderKpi } from "./js/kpi.js?v=20261121c";
 import { renderObrat } from "./js/obrat.js?v=20261204e";
 import { renderNaklady } from "./js/naklady.js?v=20261204f";
-import { renderStredisko } from "./js/stredisko.js?v=20261204f";
+import { renderStredisko } from "./js/stredisko.js?v=20261204g";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
 import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261121c";
 

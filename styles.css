@@ -832,3 +832,22 @@ body.gal-open { overflow: hidden; }
 .st-ctot{grid-column:span 2}
 @media (max-width:760px){.st-ctot{grid-column:auto}}
 @media print{#printExport .px-plan{margin:6px 0 0;font-size:10pt}}
+
+/* prasátka – živější animace */
+.st-float{animation:stFloat 3.2s ease-in-out infinite;transform-origin:110px 180px}
+.st-out .st-float{animation-delay:-1.6s}
+@keyframes stFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-1.5deg)}}
+.st-shadow{animation:stShadow 3.2s ease-in-out infinite;transform-origin:110px 190px}
+.st-out .st-shadow{animation-delay:-1.6s}
+@keyframes stShadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.85);opacity:.7}}
+.st-tail{animation:stTail .9s ease-in-out infinite alternate;transform-origin:182px 114px}
+@keyframes stTail{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+.st-ear{animation:stEar 4s ease-in-out infinite;transform-origin:72px 74px}
+@keyframes stEar{0%,82%,100%{transform:rotate(0)}86%{transform:rotate(-12deg)}90%{transform:rotate(6deg)}94%{transform:rotate(-6deg)}}
+.st-eye{animation:stBlink 3.6s infinite;transform-origin:72px 100px}
+.st-out .st-eye{animation-delay:-1.2s}
+@keyframes stBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.st-pig:hover .st-float,.st-pig:focus-visible .st-float{animation:stHop .6s ease-out infinite}
+.st-pig:hover .st-tail{animation-duration:.3s}
+@keyframes stHop{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.02,.98)}60%{transform:translateY(0) scale(1.05,.94)}}
+@media (prefers-reduced-motion:reduce){.st-float,.st-shadow,.st-tail,.st-ear,.st-eye{animation:none!important}}
