@@ -60,7 +60,14 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert .band{position:absolute;left:0;top:0;bottom:0;width:46px;background:var(--ink)}
 .cert .band::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;background:var(--red)}
 .cert .bandtxt{position:absolute;left:20px;top:50%;transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center;white-space:nowrap;color:rgba(255,255,255,.55);font:600 11px Poppins,sans-serif;letter-spacing:.45em}
-.cert .head{position:absolute;left:96px;right:56px;top:46px;display:flex;justify-content:space-between;align-items:center}
+.cert .head{position:absolute;left:96px;right:56px;top:44px;display:flex;justify-content:space-between;align-items:flex-start;z-index:2}
+.cert .head .mark{width:118px;height:116px;display:block}
+.cert .head .sh{height:118px;width:150px;display:flex;align-items:flex-start;justify-content:flex-end}
+.cert .head .sh img{max-height:118px;max-width:150px;object-fit:contain}
+.cert .pia{display:flex;align-items:center;gap:8px}
+.cert .pia svg{width:34px;height:33px}
+.cert .pia b{display:block;font:700 13px Poppins,sans-serif;letter-spacing:.05em;color:var(--ink);line-height:1.1}
+.cert .pia small{display:block;font:500 7.5px Poppins,sans-serif;letter-spacing:.2em;color:var(--muted);margin-top:2px}
 .cert .ialogo{display:flex;align-items:center;gap:12px}
 .cert .ialogo svg{width:46px;height:45px}
 .cert .ialogo b{font:700 19px Poppins,sans-serif;letter-spacing:.06em}
@@ -71,8 +78,9 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 /* karosář: větší a posunutý doleva */
 .cert.t-kar .illu{left:58px;right:30px;justify-content:flex-start}
 .cert.t-kar .illu img{max-height:none;width:706px}
-/* lakýrník: větší, na středu */
-.cert.t-lak .illu img{max-height:392px;height:392px}
+/* lakýrník: větší, na středu, hlava sahá mezi loga */
+.cert.t-lak .illu{top:52px;height:452px;left:76px;right:36px}
+.cert.t-lak .illu img{max-height:452px;height:452px;max-width:none}
 .cert .illu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(rgba(255,255,255,0),#fff)}
 .cert .title{position:absolute;left:96px;right:56px;top:505px}
 .cert .title .k{font:800 56px/1 Poppins,sans-serif;letter-spacing:.16em;color:var(--ink)}
@@ -96,7 +104,7 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert .sign .fn{font-size:12.5px;color:var(--muted)}
 .cert .place{text-align:right;font-size:13.5px;color:var(--ink2)}
 .cert .place b{display:block;font:600 14px Poppins,sans-serif;color:var(--ink)}
-.cert .partners{position:absolute;left:96px;right:56px;bottom:22px;display:flex;align-items:center;gap:26px;height:44px}
+.cert .partners{position:absolute;left:96px;right:56px;bottom:24px;display:flex;align-items:center;gap:26px;height:44px}
 .cert .partners img{max-height:40px;max-width:140px;object-fit:contain}
 .cert .partners .lbl{font:600 9.5px Poppins,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9aa1a9}
 .cert .addr{position:absolute;right:56px;bottom:30px;font-size:10.5px;color:#9aa1a9;text-align:right;line-height:1.4}
@@ -155,7 +163,7 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 
     <h3>Loga partnerů</h3>
     <div class="chk" id="partners"></div>
-    <div class="hint" style="margin-top:8px">První zaškrtnuté logo se zobrazí vpravo nahoře, ostatní dole.</div>
+    <div class="hint" style="margin-top:8px">Spies Hecker se zobrazí velké vpravo nahoře. Ostatní loga jsou dole v řádku „Partneři školení“ vedle INTERACTION (to je tam vždy).</div>
   </aside>
 
   <section class="stage">
@@ -182,6 +190,7 @@ const TEMPLATES = {
     topics: ["Rychlé materiály – Speed TEC","UV technologie Roberlo","Aku systém leštění","Leštění Cars System"], partners: ["axalta","spies","perma"] },
   none: { illu: "", course: "", extra: "", topics: [], partners: [] },
 };
+const MARK = '<svg viewBox="0 0 94 92"><rect width="94" height="92" rx="4" fill="#E21F25"/><rect x="9" y="10" width="77" height="16" fill="#fff"/><path d="M9 84V44a13 13 0 0 1 13-13h51a13 13 0 0 1 13 13v40z" fill="#fff"/><rect x="24" y="46" width="46" height="10" fill="#E21F25"/><rect x="24" y="72" width="46" height="12" fill="#E21F25"/></svg>';
 const today = () => new Date().toISOString().slice(0,10);
 const czDate = iso => { if (!iso) return ""; const [y,m,d] = iso.split("-"); return `${+d}. ${+m}. ${y}`; };
 const czShort = (a, b) => { const [y1,m1,d1] = a.split("-"), [y2] = b.split("-"); return y1 === y2 ? `${+d1}. ${+m1}.` : czDate(a); };
@@ -262,8 +271,8 @@ function certHtml(p) {
   const f = p.g === "f";
   const dates = S.dTo && S.dTo !== S.dFrom && S.dFrom ? `Ve dnech ${czShort(S.dFrom, S.dTo)} – ${czDate(S.dTo)}` : `Dne ${czDate(S.dFrom || today())}`;
   const T = TEMPLATES[S.tpl];
-  const parts = PARTNERS.filter(x => S.partners.includes(x.id));
-  const top = parts[0], rest = parts.slice(1);
+  const sh = S.partners.includes("spies") ? PARTNERS.find(x => x.id === "spies") : null;
+  const rest = PARTNERS.filter(x => x.id !== "spies" && S.partners.includes(x.id));
   const topics = S.topics.map(t => t.trim()).filter(Boolean);
   const issue = S.dIssue || S.dTo || S.dFrom || today();
   const course = (S.course || "").trim();
@@ -271,9 +280,8 @@ function certHtml(p) {
   return `<div class="cert t-${S.tpl}">
     <div class="band"><div class="bandtxt">INTERACTION · ŠKOLICÍ STŘEDISKO</div></div>
     <div class="head">
-      <div class="ialogo"><svg viewBox="0 0 94 92"><rect width="94" height="92" rx="4" fill="#E21F25"/><rect x="9" y="10" width="77" height="16" fill="#fff"/><path d="M9 84V44a13 13 0 0 1 13-13h51a13 13 0 0 1 13 13v40z" fill="#fff"/><rect x="24" y="46" width="46" height="10" fill="#E21F25"/><rect x="24" y="72" width="46" height="12" fill="#E21F25"/></svg>
-        <div><b>INTERACTION</b><small>ŠKOLICÍ STŘEDISKO</small></div></div>
-      ${top ? `<div class="plogo"><img src="${top.src}" alt="${esc(top.name)}"></div>` : ""}
+      ${MARK.replace("<svg ", '<svg class="mark" ')}
+      ${sh ? `<div class="sh"><img src="${sh.src}" alt="${esc(sh.name)}"></div>` : ""}
     </div>
     ${T.illu ? `<div class="illu"><img src="${T.illu}" alt=""></div>` : ""}
     <div class="title" style="${T.illu ? "" : "top:200px"}"><div class="k">CERTIFIKÁT</div><div class="bar"></div></div>
@@ -287,8 +295,9 @@ function certHtml(p) {
       <div class="sign"><div class="img">${S.signImg ? `<img src="${A}podpis.png" alt="">` : ""}</div><div class="line">${esc(S.signName)}</div><div class="fn">${esc(S.signRole)}</div></div>
       <div class="place"><b>${esc(S.place)}</b>${esc(czDate(issue))}</div>
     </div>
-    ${rest.length ? `<div class="partners"><span class="lbl">Partneři školení</span>${rest.map(x => `<img src="${x.src}" alt="${esc(x.name)}">`).join("")}</div>`
-      : `<div class="addr">INTERACTION s.r.o. · Komerční 467, Nupaky</div>`}
+    <div class="partners"><span class="lbl">${rest.length ? "Partneři školení" : "Partner školení"}</span>
+      <div class="pia">${MARK}<div><b>INTERACTION</b><small>ŠKOLICÍ STŘEDISKO</small></div></div>
+      ${rest.map(x => `<img src="${x.src}" alt="${esc(x.name)}">`).join("")}</div>
   </div>`;
 }
 function drawCert() {
