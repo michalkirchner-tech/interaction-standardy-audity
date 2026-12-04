@@ -786,3 +786,43 @@ body.gal-open { overflow: hidden; }
 .ob-inbox pre{white-space:pre-wrap;font-size:.75rem;max-height:240px;overflow:auto;background:#fff;padding:8px;border-radius:6px}
 .ob-err{border-left-color:var(--ia-red)}
 @media print{#printExport .px-h2{font-size:11pt;margin:14px 0 6px}#printExport .px-num td:not(:first-child),#printExport .px-num th:not(:first-child){text-align:right}#printExport .px-tot td{font-weight:700;border-top:2px solid #333}#printExport .px-break{break-before:page}}
+
+/* Středisko 104 */
+.st-h{display:flex;align-items:center;gap:10px;margin:26px 0 12px}
+.st-sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+.st-cards{margin-top:12px}
+.st-ctot{border-top-color:var(--ia-dark)}
+.st-chart{position:relative;background:#fff;border-radius:14px;padding:16px 18px 12px;box-shadow:0 6px 16px rgba(0,0,0,.08)}
+.st-leg{display:flex;gap:18px;font-size:.88rem;color:#333;margin-bottom:8px}
+.st-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.st-plot{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:220px;border-bottom:1px solid #ccc;background:repeating-linear-gradient(to top,transparent 0,transparent 54px,#eee 54px,#eee 55px)}
+.st-col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default;outline:none;border-radius:6px}
+.st-col:hover,.st-col:focus{background:rgba(0,0,0,.04)}
+.st-bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.st-bars i{width:min(16px,38%);border-radius:4px 4px 0 0;min-height:0}
+.st-xl{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:4px 0 8px}.st-xl span{text-align:center;font-size:.75rem;color:#666}
+.st-c5{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.st-tip{position:absolute;top:44px;transform:translateX(-50%);background:var(--ia-dark);color:#fff;font-size:.82rem;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:2}
+.st-tbl{margin-top:6px;font-size:.88rem}.st-tbl summary{cursor:pointer;color:var(--ia-blue)}
+.st-pigs{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:30px 0 10px}
+.st-pig{display:flex;align-items:center;justify-content:center;gap:22px;background:#fff;border-radius:18px;padding:18px 24px;box-shadow:0 6px 18px rgba(0,0,0,.09);text-decoration:none;color:var(--ia-dark);border:2px solid transparent;transition:transform .15s,border-color .15s}
+.st-pig:hover,.st-pig:focus-visible{transform:translateY(-3px);border-color:var(--ia-red)}
+.st-in{border-bottom:5px solid #2F6BC8}.st-out{border-bottom:5px solid #E91929}
+.st-svg{width:240px;flex:none;overflow:hidden}
+.st-pl{display:flex;flex-direction:column}
+.st-pl b{font:700 1.3rem "Poppins",sans-serif}.st-pl span{font:700 1.5rem "Poppins",sans-serif;margin:2px 0}.st-pl small{color:#666}
+.st-coin{transform:translate(113px,-20px);opacity:0}
+.st-coin circle{r:13px}
+.st-in .st-coin{animation:stIn 2.4s ease-in infinite}
+.st-in .c2{animation-delay:.8s}.st-in .c3{animation-delay:1.6s}
+@keyframes stIn{0%{transform:translate(113px,-20px);opacity:0}15%{opacity:1}75%{transform:translate(113px,60px) scale(1);opacity:1}90%{transform:translate(113px,68px) scale(.6,.2);opacity:0}100%{opacity:0}}
+.st-out .st-coin{animation:stOut 2.4s ease-in infinite}
+.st-out .o2{animation-delay:.8s}.st-out .o3{animation-delay:1.6s}
+@keyframes stOut{0%{transform:translate(114px,166px) scale(.4);opacity:0}15%{transform:translate(114px,174px) scale(1);opacity:1}100%{transform:translate(var(--dx,114px),214px) rotate(200deg);opacity:0}}
+.st-out .o1{--dx:92px}.st-out .o2{--dx:124px}.st-out .o3{--dx:140px}
+.st-in .st-body{animation:stBob 2.4s ease-in-out infinite;transform-origin:110px 180px}
+@keyframes stBob{0%,70%,100%{transform:none}80%{transform:scale(1.03,.97)}}
+.st-out .st-body{animation:stShake 2.4s ease-in-out infinite;transform-origin:110px 180px}
+@keyframes stShake{0%,100%{transform:rotate(0)}10%{transform:rotate(-3deg)}20%{transform:rotate(3deg)}30%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.st-coin,.st-body{animation:none!important}.st-in .c1{opacity:1;transform:translate(113px,30px)}.st-out .o1{opacity:1;transform:translate(104px,186px)}}
+@media (max-width:760px){.st-pigs{grid-template-columns:1fr}.st-svg{width:150px}.st-pig{justify-content:flex-start}}

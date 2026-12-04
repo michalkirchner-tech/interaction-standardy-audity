@@ -1,8 +1,8 @@
 // Obrat střediska 104 (školení, audity, poradenství) – jen pro administrátora
 // Krok 1: souhrn proti plánu, ruční zadávání a seznam položek
 import { supabase } from "./supabase.js?v=20261121c";
-import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204d";
-import { parseInvoice } from "./obrat-invoice.js?v=20261204d";
+import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204e";
+import { parseInvoice } from "./obrat-invoice.js?v=20261204e";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
@@ -43,7 +43,7 @@ export async function renderObrat(app) {
   document.title = "Obrat 104 | INTERACTION";
   app.innerHTML = `
     <section class="brand-page wide-page ob-page">
-      <a class="back" href="#">← Zpět na úvod</a>
+      <a class="back" href="#stredisko">← Zpět na Středisko 104</a>
       <div class="brand-head brand-head-plain"><div><h2>Obrat střediska 104</h2>
         <p>Školení, audity a poradenství – skutečnost proti plánu. Vidí jen administrátor.</p></div></div>
       <div id="obBox"><div class="empty">Načítám…</div></div>
