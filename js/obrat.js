@@ -1,6 +1,8 @@
 // Obrat střediska 104 (školení, audity, poradenství) – jen pro administrátora
 // Krok 1: souhrn proti plánu, ruční zadávání a seznam položek
 import { supabase } from "./supabase.js?v=20261121c";
+import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204d";
+import { parseInvoice } from "./obrat-invoice.js?v=20261204d";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
@@ -76,6 +78,8 @@ function draw() {
     <div class="ob-top">
       <label>Rok <select id="obYear">${yl.map(y => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
       <button type="button" class="btn-logout" id="obPlanBtn">✎ Upravit plán ${year}</button>
+      <span class="ob-exp"><button type="button" class="btn-logout" id="obPdf">⬇ PDF</button><button type="button" class="btn-logout" id="obXls">⬇ Excel</button></span>
+      <label class="btn-import ob-inv" title="Nahrát PDF fakturu – údaje se předvyplní do formuláře">📄 Nahrát fakturu (PDF)<input type="file" id="obInv" accept="application/pdf,.pdf" hidden></label>
       <button type="button" class="btn-save ob-addbtn" id="obAdd">+ Přidat položku</button>
     </div>
     <div id="obPlan"></div>
@@ -98,6 +102,19 @@ function draw() {
   document.getElementById("obYear").onchange = e => { year = +e.target.value; editId = null; draw(); };
   document.getElementById("obPlanBtn").onclick = planForm;
   document.getElementById("obAdd").onclick = () => { editId = null; form(); };
+  document.getElementById("obPdf").onclick = () => exportObratPdf(exportData());
+  document.getElementById("obXls").onclick = () => exportObratXlsx(exportData());
+  document.getElementById("obInv").onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const box = document.getElementById("obForm");
+    box.innerHTML = `<div class="ob-form">Čtu fakturu „${esc(f.name)}“…</div>`;
+    let r;
+    try { r = await parseInvoice(f); } catch (err) { r = { error: "PDF se nepodařilo přečíst: " + err.message }; }
+    if (r.error) { box.innerHTML = `<div class="ob-form ob-err">${esc(r.error)} <button type="button" class="btn-logout" id="obInvM">Zadat ručně</button></div>`; document.getElementById("obInvM").onclick = () => { editId = null; form(); }; return; }
+    editId = null;
+    form({ year: r.year || year, month: r.month || 1, service: r.service, client: r.client || null, course: r.course, customer: r.customer,
+      amount: r.amount, invoice_no: r.invoice_no, note: [r.term && "termín " + r.term, r.invoiced && "fakturováno: " + r.invoiced].filter(Boolean).join(" · ") || null }, { file: f.name, r });
+  };
   if (hasItems) {
     document.getElementById("fS").onchange = e => { filt.s = e.target.value; list(); };
     document.getElementById("fM").onchange = e => { filt.m = e.target.value; list(); };
@@ -106,11 +123,20 @@ function draw() {
   }
 }
 
-function list() {
+function filtered() {
   const q = filt.q.trim().toLowerCase();
-  const rows = items.filter(i => i.year === year && (!filt.s || i.service === filt.s) && (!filt.m || i.month === +filt.m)
+  return items.filter(i => i.year === year && (!filt.s || i.service === filt.s) && (!filt.m || i.month === +filt.m)
     && (!q || [i.customer, i.course, i.invoice_no, i.note, i.client].some(x => String(x || "").toLowerCase().includes(q))))
     .sort((a, b) => a.month - b.month || SERVICES.findIndex(s => s.id === a.service) - SERVICES.findIndex(s => s.id === b.service));
+}
+function exportData() {
+  const yi = items.filter(i => i.year === year);
+  const monthly = Object.fromEntries(SERVICES.map(s => [s.id, MONTHS.map((_, k) => yi.filter(i => i.service === s.id && i.month === k + 1).reduce((t, i) => t + Number(i.amount), 0))]));
+  const fn = [filt.s && SV[filt.s].name, filt.m && MONTHS[filt.m - 1], filt.q.trim() && `hledání „${filt.q.trim()}“`].filter(Boolean).join(", ");
+  return { year, services: SERVICES, plan: s => plan(year, s), actual: s => actual(year, s), monthly, items: filtered(), filterNote: fn, svName: s => SV[s].name };
+}
+function list() {
+  const rows = filtered();
   const sum = rows.reduce((t, i) => t + Number(i.amount), 0);
   document.getElementById("obList").innerHTML = rows.length ? `
     <div class="ob-sum">${rows.length} položek · celkem <b>${kc2(sum)} Kč</b></div>
@@ -133,11 +159,20 @@ function list() {
   });
 }
 
-function form() {
-  const i = editId ? items.find(x => x.id === editId) : { year, month: Math.min(new Date().getMonth() + 1, 12), service: "vps" };
+function form(pre, inv) {
+  const i = editId ? items.find(x => x.id === editId) : { year, month: Math.min(new Date().getMonth() + 1, 12), service: "vps", ...(pre || {}) };
+  const dup = inv && i.invoice_no ? items.find(x => x.invoice_no && x.invoice_no === i.invoice_no) : null;
+  const miss = inv ? [["zákazník", i.customer], ["částka", i.amount], ["číslo faktury", i.invoice_no], ["měsíc", inv.r.month]].filter(x => x[1] == null || x[1] === "").map(x => x[0]) : [];
   const box = document.getElementById("obForm");
   box.innerHTML = `<form class="ob-form" id="obF">
-    <h3>${editId ? "Upravit položku" : "Nová položka"}</h3>
+    <h3>${editId ? "Upravit položku" : inv ? "Nová položka z faktury" : "Nová položka"}</h3>
+    ${inv ? `<div class="ob-inbox">📄 <b>${esc(inv.file)}</b> – údaje jsem předvyplnil, <b>zkontroluj je</b> a ulož.
+      ${inv.r.ic ? `<br>IČ odběratele: ${esc(inv.r.ic)}` : ""}${inv.r.duzp ? ` · DUZP: ${inv.r.duzp.toLocaleDateString("cs-CZ")}` : ""}${inv.r.term ? ` · termín: ${esc(inv.r.term)}` : ""}
+      ${inv.r.descr ? `<br>Popis: ${esc(inv.r.descr)}` : ""}
+      ${inv.r.found.map(t => `<br>⚠ ${esc(t)}`).join("")}
+      ${miss.length ? `<br><b class="ob-bad">Nenašel jsem: ${miss.join(", ")} – doplň ručně.</b>` : ""}
+      ${dup ? `<br><b class="ob-bad">Pozor: faktura ${esc(i.invoice_no)} už je uložená (${esc(dup.customer || "")}, ${kc2(dup.amount)} Kč).</b>` : ""}
+      <details><summary>Text vyčtený z PDF</summary><pre>${esc(inv.r.raw)}</pre></details></div>` : ""}
     <div class="ob-grid">
       <label>Rok<input name="year" type="number" value="${i.year}" required></label>
       <label>Měsíc<select name="month">${MONTHS.map((m, k) => `<option value="${k + 1}"${i.month === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select></label>
@@ -154,6 +189,7 @@ function form() {
     <button type="submit" class="btn-save">Uložit</button><button type="button" class="btn-logout" id="obCancel">Zrušit</button>
   </form>`;
   const f = document.getElementById("obF");
+  if (i.client && !CLIENTS.includes(i.client)) f.client.insertAdjacentHTML("beforeend", `<option selected>${esc(i.client)}</option>`);
   const cl = () => f.querySelector(".ob-cl").style.display = f.service.value === "audit" ? "" : "none";
   f.service.onchange = cl; cl();
   document.getElementById("obCancel").onclick = () => { editId = null; box.innerHTML = ""; list(); };

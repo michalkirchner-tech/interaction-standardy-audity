@@ -779,3 +779,10 @@ body.gal-open { overflow: hidden; }
 .ob-grid .ob-wide{grid-column:1/-1}
 .ob-msg{color:var(--ia-red);min-height:1.2em;margin-top:8px}
 @media (max-width:760px){.ob-hero{grid-template-columns:1fr}.ob-hs{border-left:0;padding-left:0}.ob-hv{font-size:1.9rem}}
+
+.ob-exp{display:inline-flex;gap:6px}
+.ob-inv{margin:0}
+.ob-inbox{background:#eef3fb;border:1px solid #c9d8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:.9rem;line-height:1.5}
+.ob-inbox pre{white-space:pre-wrap;font-size:.75rem;max-height:240px;overflow:auto;background:#fff;padding:8px;border-radius:6px}
+.ob-err{border-left-color:var(--ia-red)}
+@media print{#printExport .px-h2{font-size:11pt;margin:14px 0 6px}#printExport .px-num td:not(:first-child),#printExport .px-num th:not(:first-child){text-align:right}#printExport .px-tot td{font-weight:700;border-top:2px solid #333}#printExport .px-break{break-before:page}}
