@@ -11,7 +11,7 @@ export const SERVICES = [
   { id: "elearn", name: "E-learning", sub: "", color: "#f0a000" },
 ];
 const SV = Object.fromEntries(SERVICES.map(s => [s.id, s]));
-const CLIENTS = ["Arval", "Stellantis", "Jiný"];
+const CLIENTS = ["Arval", "Stellantis", "Mitsubishi", "SOPN", "Jiný"];
 const kc = v => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("cs-CZ", { maximumFractionDigits: 0 }) + " Kč";
 const kc2 = v => Number(v).toLocaleString("cs-CZ", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const parseNum = s => { const t = String(s ?? "").replace(/\s| /g, "").replace(/kč/i, "").replace(",", "."); if (t === "") return null; const n = Number(t); return isNaN(n) ? NaN : n; };
