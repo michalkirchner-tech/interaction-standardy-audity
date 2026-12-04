@@ -105,7 +105,9 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert .place{text-align:right;font-size:13.5px;color:var(--ink2)}
 .cert .place b{display:block;font:600 14px Poppins,sans-serif;color:var(--ink)}
 .cert .partners{position:absolute;left:96px;right:56px;bottom:24px;display:flex;align-items:center;gap:26px;height:44px}
-.cert .partners img{max-height:40px;max-width:140px;object-fit:contain}
+.cert .partners .pl{flex:1;display:grid;align-items:center;gap:6px 12px}
+.cert .partners .pl span{display:flex;align-items:center;justify-content:center}
+.cert .partners .pl img{max-width:100%;max-height:100%;object-fit:contain}
 .cert .partners .lbl{font:600 9.5px Poppins,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9aa1a9}
 .cert .addr{position:absolute;right:56px;bottom:30px;font-size:10.5px;color:#9aa1a9;text-align:right;line-height:1.4}
 @media(max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}}
@@ -163,7 +165,7 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 
     <h3>Loga partnerů</h3>
     <div class="chk" id="partners"></div>
-    <div class="hint" style="margin-top:8px">Spies Hecker se zobrazí velké vpravo nahoře. Ostatní loga jsou dole v řádku „Partneři školení“ vedle INTERACTION (to je tam vždy).</div>
+    <div class="hint" style="margin-top:8px">Spies Hecker se zobrazí velké vpravo nahoře. Ostatní zaškrtnutá loga (materiály i značky) jsou dole v řádku „Partneři školení“ vedle INTERACTION (to je tam vždy). Čím víc log, tím jsou menší.</div>
   </aside>
 
   <section class="stage">
@@ -183,6 +185,15 @@ const PARTNERS = [
   { id: "axalta", name: "Axalta", src: A + "axalta.png" },
   { id: "perma", name: "Permasolid Speed-TEC", src: A + "permasolid-speedtec.png" },
 ];
+/* značky výrobců – stejná loga jako na úvodní stránce aplikace */
+const L = A + "brands/";
+const BRANDS = [
+  ["skoda","Škoda Auto","skoda.png"],["porsche-cr","Porsche ČR","porsche-cr.png"],["hyundai","Hyundai","hyundai.png"],
+  ["mitsubishi","Mitsubishi","mitsubishi.png"],["stellantis","Stellantis","stellantis.png"],["toyota","Toyota","toyota.png"],
+  ["volvo","Volvo","volvo.png"],["mercedes","Mercedes-Benz","mercedes.png"],["byd","BYD","byd.png"],
+  ["ford","Ford","ford.png"],["tesla","Tesla","tesla.png"]
+].map(([id,name,f]) => ({ id: "b-" + id, name, src: L + f, brand: true }));
+const ALL_LOGOS = PARTNERS.concat(BRANDS);
 const TEMPLATES = {
   kar: { illu: A + "ilustrace-karosar.png", course: "školení karosářů", extra: "zaměřené na moderní technologie oprav vozidel po nehodách.",
     topics: ["Bezpečnost práce a ochrana zdraví","Ochrana majetku zákazníka","Konstrukce karoserie","Opravy poškozených dílů karoserie","Dokončovací karosářské práce","PDR opravy karoserie","Vybavení karosárny a nové technologie"], partners: ["spies"] },
@@ -223,7 +234,9 @@ function drawForm() {
       <button type="button" class="ic" data-tdel="${i}" title="Odebrat">×</button></div>`).join("");
   for (const k of ["course","extra","dFrom","dTo","place","dIssue","signName","signRole"]) $(k).value = S[k] || "";
   $("signImg").checked = !!S.signImg;
-  $("partners").innerHTML = PARTNERS.map(p => `<label><input type="checkbox" data-pp="${p.id}"${S.partners.includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`).join("");
+  const box = p => `<label><input type="checkbox" data-pp="${p.id}"${S.partners.includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`;
+  $("partners").innerHTML = `<div class="hint" style="width:100%;margin:0">Materiály</div>${PARTNERS.map(box).join("")}`
+    + `<div class="hint" style="width:100%;margin:6px 0 0">Značky</div>${BRANDS.map(box).join("")}`;
 }
 function update() { save(); drawCert(); }
 
@@ -237,7 +250,7 @@ document.getElementById("panel").addEventListener("input", e => {
 document.getElementById("panel").addEventListener("change", e => {
   const t = e.target, d = t.dataset;
   if (d.pg != null) S.people[+d.pg].g = t.value;
-  else if (d.pp) S.partners = PARTNERS.map(p => p.id).filter(id => id === d.pp ? t.checked : S.partners.includes(id));
+  else if (d.pp) S.partners = ALL_LOGOS.map(p => p.id).filter(id => id === d.pp ? t.checked : S.partners.includes(id));
   else if (t.id === "signImg") S.signImg = t.checked;
   update();
 });
@@ -272,7 +285,9 @@ function certHtml(p) {
   const dates = S.dTo && S.dTo !== S.dFrom && S.dFrom ? `Ve dnech ${czShort(S.dFrom, S.dTo)} – ${czDate(S.dTo)}` : `Dne ${czDate(S.dFrom || today())}`;
   const T = TEMPLATES[S.tpl];
   const sh = S.partners.includes("spies") ? PARTNERS.find(x => x.id === "spies") : null;
-  const rest = PARTNERS.filter(x => x.id !== "spies" && S.partners.includes(x.id));
+  const rest = ALL_LOGOS.filter(x => x.id !== "spies" && S.partners.includes(x.id));
+  const n = rest.length, cols = n <= 4 ? Math.max(n, 1) : n <= 8 ? Math.ceil(n / 2) : Math.ceil(n / 3),
+    rows = Math.ceil(n / cols), lh = rows === 1 ? (n <= 3 ? 40 : 32) : rows === 2 ? 24 : 18;
   const topics = S.topics.map(t => t.trim()).filter(Boolean);
   const issue = S.dIssue || S.dTo || S.dFrom || today();
   const course = (S.course || "").trim();
@@ -297,7 +312,7 @@ function certHtml(p) {
     </div>
     <div class="partners"><span class="lbl">${rest.length ? "Partneři školení" : "Partner školení"}</span>
       <div class="pia">${MARK}<div><b>INTERACTION</b><small>ŠKOLICÍ STŘEDISKO</small></div></div>
-      ${rest.map(x => `<img src="${x.src}" alt="${esc(x.name)}">`).join("")}</div>
+      <div class="pl" style="grid-template-columns:repeat(${cols},1fr)">${rest.map(x => `<span style="height:${lh}px"><img src="${x.src}" alt="${esc(x.name)}"></span>`).join("")}</div></div>
   </div>`;
 }
 function drawCert() {
