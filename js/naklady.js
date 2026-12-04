@@ -15,7 +15,17 @@ const kc = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 
 const kc2 = v => Number(v).toLocaleString("cs-CZ", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const parseNum = s => { const t = String(s ?? "").replace(/\s| /g, "").replace(/kč/i, "").replace(",", "."); if (t === "") return null; const n = Number(t); return isNaN(n) ? NaN : n; };
 
-let items = [], year = new Date().getFullYear(), filt = { c: "", m: "", q: "" }, editId = null;
+let items = [], plans = [], year = new Date().getFullYear(), filt = { c: "", m: "", q: "" }, editId = null;
+export async function loadCostPlans() {
+  const { data, error } = await supabase.from("cost_plans").select("*");
+  if (error) throw error; return data;
+}
+export const costPlan = (pl, y) => { const r = pl.find(r => r.year === y); return r?.plan != null ? Number(r.plan) : null; };
+// u nákladů je dobře zůstat pod plánem
+export function costPlanText(tot, p, kcf) {
+  if (!p) return "plán nezadán";
+  return `plán ${kcf(p)} · ${tot <= p ? `<b class="ob-ok">zbývá ${kcf(p - tot)}</b>` : `<b class="ob-bad">plán překročen o ${kcf(tot - p)}</b>`}`;
+}
 export async function loadCosts() {
   const { data, error } = await supabase.from("cost_items").select("*").order("month").order("created_at");
   if (error) throw error; return data;
@@ -30,7 +40,7 @@ export async function renderNaklady(app) {
         <p>Spotřeba materiálu podle výdejek – školení, testování, předváděčky, ostatní. Vidí jen administrátor.</p></div></div>
       <div id="nkBox"><div class="empty">Načítám…</div></div>
     </section>`;
-  try { items = await loadCosts(); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
+  try { [items, plans] = await Promise.all([loadCosts(), loadCostPlans()]); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
   if (!items.some(i => i.year === year) && items.length) year = Math.max(...items.map(i => i.year));
   draw();
 }
@@ -41,16 +51,20 @@ function draw() {
   const yl = [...new Set([...items.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const yi = items.filter(i => i.year === year), tot = sumOf(yi), last = sumOf(items.filter(i => i.year === year - 1));
   const months = new Set(yi.map(i => i.month)).size;
+  const p = costPlan(plans, year), pct = p ? Math.round(tot / p * 100) : null;
   box.innerHTML = `
     <div class="ob-top">
       <label>Rok <select id="nkYear">${yl.map(y => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
       <span class="ob-exp"><button type="button" class="btn-logout" id="nkPdf">⬇ PDF</button><button type="button" class="btn-logout" id="nkXls">⬇ Excel</button></span>
+      <button type="button" class="btn-logout" id="nkPlanBtn">✎ Upravit plán ${year}</button>
       <button type="button" class="btn-save ob-addbtn" id="nkAdd">+ Přidat výdejku</button>
     </div>
+    <div id="nkPlan"></div>
     <div class="ob-hero nk-hero">
       <div><div class="ob-hl">Náklady ${year} celkem</div><div class="ob-hv">${kc(tot)}</div>
+        <div class="ob-hp">${costPlanText(tot, p, kc)}</div>
         <div class="ob-hp">${yi.length} výdejek · průměr ${kc(months ? tot / months : 0)} za měsíc s výdejkou</div></div>
-      <div></div>
+      <div class="ob-ring nk-ring${p && tot > p ? " over" : ""}" style="--p:${p ? Math.min(tot / p * 100, 100) : 0}">${pct != null ? `<b>${pct} %</b><small>plánu</small>` : ""}</div>
       <div class="ob-hs"><div class="ob-hl">Rok ${year - 1}</div><div class="ob-hv2">${last ? kc(last) : "–"}</div>
         <div class="ob-hp">${last ? "" : "za loňský rok nejsou náklady zadané"}</div></div>
     </div>
@@ -66,6 +80,7 @@ function draw() {
     </div><div id="nkList"></div>` : `<div class="empty">Za rok ${year} nejsou zadané žádné výdejky.</div>`}`;
   document.getElementById("nkYear").onchange = e => { year = +e.target.value; editId = null; draw(); };
   document.getElementById("nkAdd").onclick = () => { editId = null; form(); };
+  document.getElementById("nkPlanBtn").onclick = planForm;
   document.getElementById("nkPdf").onclick = exportPdf;
   document.getElementById("nkXls").onclick = exportXls;
   if (yi.length) {
@@ -138,6 +153,27 @@ function form() {
   };
 }
 
+function planForm() {
+  const box = document.getElementById("nkPlan");
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  const p = costPlan(plans, year);
+  box.innerHTML = `<form class="ob-form" id="nkPF"><h3>Plán spotřeby ${year} (Kč za celý rok)</h3>
+    <div class="ob-grid"><label>Plán nákladů<input name="plan" inputmode="decimal" value="${p != null ? kc2(p) : ""}"></label></div>
+    <div class="ob-msg" id="nkPMsg"></div>
+    <button type="submit" class="btn-save">Uložit plán</button><button type="button" class="btn-logout" id="nkPC">Zrušit</button></form>`;
+  document.getElementById("nkPC").onclick = () => box.innerHTML = "";
+  const f = document.getElementById("nkPF");
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = parseNum(f.plan.value);
+    if (v != null && isNaN(v)) { document.getElementById("nkPMsg").textContent = "Zadej plán jako číslo."; return; }
+    const { error } = await supabase.from("cost_plans").upsert({ year, plan: v }, { onConflict: "year" });
+    if (error) { document.getElementById("nkPMsg").textContent = "Uložení se nepovedlo: " + error.message; return; }
+    plans = plans.filter(r => r.year !== year).concat({ year, plan: v });
+    draw();
+  };
+}
+
 function monthTable() {
   const yi = items.filter(i => i.year === year);
   let cum = 0;
@@ -152,6 +188,7 @@ function exportPdf() {
     <table class="px-table px-num"><thead><tr><th>Skupina</th><th>Náklady</th><th>Podíl</th></tr></thead><tbody>
     ${CATS.map(c => { const v = sumOf(yi.filter(i => i.category === c.id)); return `<tr><td>${c.name}</td><td>${f(v)}</td><td>${tot ? Math.round(v / tot * 100) : 0} %</td></tr>`; }).join("")}
     <tr class="px-tot"><td>Celkem</td><td>${f(tot)}</td><td>100 %</td></tr></tbody></table>
+    ${costPlan(plans, year) ? `<p class="px-plan">Plán spotřeby ${year}: <b>${f(costPlan(plans, year))} Kč</b> · čerpáno ${Math.round(tot / costPlan(plans, year) * 100)} % · ${tot <= costPlan(plans, year) ? `zbývá ${f(costPlan(plans, year) - tot)} Kč` : `plán překročen o ${f(tot - costPlan(plans, year))} Kč`}</p>` : ""}
     <h2 class="px-h2">Vývoj po měsících</h2>
     <table class="px-table px-num"><thead><tr><th>Měsíc</th>${CATS.map(c => `<th>${c.name}</th>`).join("")}<th>Celkem</th><th>Od začátku roku</th></tr></thead><tbody>
     ${mt.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -165,7 +202,8 @@ function exportXls() {
   const s1 = [[T(`Náklady střediska 104 – rok ${year}`)], ["Spotřeba materiálu podle výdejek, Kč"], [],
     [H("Skupina"), H("Náklady"), H("Podíl")],
     ...CATS.map(c => { const v = r2(sumOf(yi.filter(i => i.category === c.id))); return [c.name, v, P(tot ? v / tot : 0)]; }),
-    [B("Celkem"), B(r2(tot)), P(1)], [],
+    [B("Celkem"), B(r2(tot)), P(1)],
+    ...(costPlan(plans, year) ? [[], ["Plán spotřeby", costPlan(plans, year), ""], ["Čerpání plánu", r2(tot), P(tot / costPlan(plans, year))], ["Rozdíl (plán − skutečnost)", r2(costPlan(plans, year) - tot), ""]] : []), [],
     [H("Měsíc"), ...CATS.map(c => H(c.name)), H("Celkem"), H("Od začátku roku")],
     ...monthTable().map(r => [r[0], ...r.slice(1).map(r2)])];
   const s2 = [[T(`Výdejky ${year}${fnote() ? " (" + fnote() + ")" : ""}`)], [],

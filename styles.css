@@ -826,3 +826,9 @@ body.gal-open { overflow: hidden; }
 @keyframes stShake{0%,100%{transform:rotate(0)}10%{transform:rotate(-3deg)}20%{transform:rotate(3deg)}30%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){.st-coin,.st-body{animation:none!important}.st-in .c1{opacity:1;transform:translate(113px,30px)}.st-out .o1{opacity:1;transform:translate(104px,186px)}}
 @media (max-width:760px){.st-pigs{grid-template-columns:1fr}.st-svg{width:150px}.st-pig{justify-content:flex-start}}
+
+.nk-ring{background:conic-gradient(#5fd08f calc(var(--p)*1%),#444 0)}
+.nk-ring.over{background:conic-gradient(var(--ia-red) calc(var(--p)*1%),#444 0)}
+.st-ctot{grid-column:span 2}
+@media (max-width:760px){.st-ctot{grid-column:auto}}
+@media print{#printExport .px-plan{margin:6px 0 0;font-size:10pt}}

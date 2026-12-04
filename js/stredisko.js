@@ -1,7 +1,7 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
 import { supabase } from "./supabase.js?v=20261121c";
 import { SERVICES } from "./obrat.js?v=20261204e";
-import { CATS, loadCosts } from "./naklady.js?v=20261204e";
+import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText } from "./naklady.js?v=20261204f";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MON = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
@@ -10,7 +10,7 @@ const kc = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 
 const C_REV = "#2F6BC8", C_COST = "#E91929";
 const sumOf = a => a.reduce((t, i) => t + Number(i.amount), 0);
 
-let rev = [], yrs = [], cost = [], year = new Date().getFullYear();
+let rev = [], yrs = [], cost = [], cplans = [], year = new Date().getFullYear();
 
 export async function renderStredisko(app) {
   document.title = "Středisko 104 | INTERACTION";
@@ -22,9 +22,9 @@ export async function renderStredisko(app) {
       <div id="stBox"><div class="empty">Načítám…</div></div>
     </section>`;
   try {
-    const [a, b, c] = await Promise.all([supabase.from("rev_items").select("year,month,service,client,amount"), supabase.from("rev_years").select("*"), loadCosts()]);
+    const [a, b, c, d] = await Promise.all([supabase.from("rev_items").select("year,month,service,client,amount"), supabase.from("rev_years").select("*"), loadCosts(), loadCostPlans()]);
     if (a.error) throw a.error; if (b.error) throw b.error;
-    rev = a.data; yrs = b.data; cost = c;
+    rev = a.data; yrs = b.data; cost = c; cplans = d;
   } catch (e) { document.getElementById("stBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
   draw();
 }
@@ -41,7 +41,7 @@ function draw() {
   const yl = [...new Set([...rev.map(i => i.year), ...yrs.map(r => r.year), ...cost.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const tot = SERVICES.reduce((t, s) => t + revActual(year, s.id), 0);
   const ptot = SERVICES.reduce((t, s) => t + (revPlan(year, s.id) || 0), 0);
-  const yc = cost.filter(i => i.year === year), ctot = sumOf(yc);
+  const yc = cost.filter(i => i.year === year), ctot = sumOf(yc), cp = costPlan(cplans, year);
   const pct = ptot ? Math.round(tot / ptot * 100) : null;
   // měsíční řady
   const rm = MON.map((_, k) => sumOf(rev.filter(i => i.year === year && i.month === k + 1)));
@@ -67,7 +67,9 @@ function draw() {
 
     <h3 class="st-h"><span class="st-sw" style="background:${C_COST}"></span>Náklady ${year}</h3>
     ${yc.length ? `<div class="ob-cards st-cards st-c5">
-      <div class="ob-card st-ctot"><div class="ob-cn">Náklady celkem</div><div class="ob-cv">${kc(ctot)}</div><div class="ob-cp">${yc.length} výdejek</div></div>
+      <div class="ob-card st-ctot"><div class="ob-cn">Náklady celkem</div><div class="ob-cv">${kc(ctot)}</div>
+        <div class="ob-cp">${cp ? `${costPlanText(ctot, cp, kc)} · <b class="${ctot <= cp ? "ob-ok" : "ob-bad"}">${Math.round(ctot / cp * 100)} %</b>` : `${yc.length} výdejek · plán nezadán`}</div>
+        ${cp ? `<div class="ob-bar"><i style="width:${Math.min(ctot / cp, 1) * 100}%;background:${ctot <= cp ? "#2e9e5b" : "#E91929"}"></i></div>` : ""}</div>
       ${CATS.map(c => { const v = sumOf(yc.filter(i => i.category === c.id)); return `<div class="ob-card" style="border-top-color:${c.color}"><div class="ob-cn">${c.name}</div><div class="ob-cv">${kc(v)}</div>
         <div class="ob-cp">${ctot ? Math.round(v / ctot * 100) : 0} % nákladů</div><div class="ob-bar"><i style="width:${ctot ? v / ctot * 100 : 0}%;background:${c.color}"></i></div></div>`; }).join("")}
     </div>` : `<div class="empty">Za rok ${year} nejsou zadané žádné náklady.</div>`}
