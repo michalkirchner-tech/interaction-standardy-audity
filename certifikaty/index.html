@@ -66,13 +66,18 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert .ialogo b{font:700 19px Poppins,sans-serif;letter-spacing:.06em}
 .cert .ialogo small{display:block;font:500 9.5px Poppins,sans-serif;letter-spacing:.22em;color:var(--muted);margin-top:1px}
 .cert .plogo img{max-height:54px;max-width:150px;object-fit:contain}
-.cert .illu{position:absolute;left:96px;right:56px;top:118px;height:300px;display:flex;align-items:flex-end;justify-content:center}
-.cert .illu img{max-width:100%;max-height:300px;object-fit:contain;opacity:.92}
+.cert .illu{position:absolute;left:96px;right:56px;top:112px;height:392px;display:flex;align-items:flex-end;justify-content:center}
+.cert .illu img{max-width:100%;max-height:392px;object-fit:contain;opacity:.92}
+/* karosář: větší a posunutý doleva */
+.cert.t-kar .illu{left:58px;right:30px;justify-content:flex-start}
+.cert.t-kar .illu img{max-height:none;width:706px}
+/* lakýrník: větší, na středu */
+.cert.t-lak .illu img{max-height:392px;height:392px}
 .cert .illu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(rgba(255,255,255,0),#fff)}
-.cert .title{position:absolute;left:96px;right:56px;top:420px}
+.cert .title{position:absolute;left:96px;right:56px;top:505px}
 .cert .title .k{font:800 56px/1 Poppins,sans-serif;letter-spacing:.16em;color:var(--ink)}
 .cert .title .bar{width:86px;height:6px;background:var(--red);border-radius:3px;margin:16px 0 0}
-.cert .body{position:absolute;left:96px;right:56px;top:516px}
+.cert .body{position:absolute;left:96px;right:56px;top:601px}
 .cert .lead{font:500 14px Poppins,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .cert .name{font:700 40px/1.12 Poppins,sans-serif;margin:8px 0 14px;color:var(--ink)}
 .cert .txt{font-size:16.5px;line-height:1.55;color:var(--ink2);max-width:600px}
@@ -263,7 +268,7 @@ function certHtml(p) {
   const issue = S.dIssue || S.dTo || S.dFrom || today();
   const course = (S.course || "").trim();
   const lowerCourse = /^školení\s/i.test(course);
-  return `<div class="cert">
+  return `<div class="cert t-${S.tpl}">
     <div class="band"><div class="bandtxt">INTERACTION · ŠKOLICÍ STŘEDISKO</div></div>
     <div class="head">
       <div class="ialogo"><svg viewBox="0 0 94 92"><rect width="94" height="92" rx="4" fill="#E21F25"/><rect x="9" y="10" width="77" height="16" fill="#fff"/><path d="M9 84V44a13 13 0 0 1 13-13h51a13 13 0 0 1 13 13v40z" fill="#fff"/><rect x="24" y="46" width="46" height="10" fill="#E21F25"/><rect x="24" y="72" width="46" height="12" fill="#E21F25"/></svg>
