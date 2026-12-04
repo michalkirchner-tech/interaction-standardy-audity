@@ -730,3 +730,5 @@ body.gal-open { overflow: hidden; }
 .tr-cchip.ok.opt { background: #e9f0fb; color: #0D4798; }
 .tr-cchip.miss { background: #fdecee; color: #b0101d; }
 .tr-prof { color: inherit; font-weight: 600; }
+.tr-certbtn { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); color: #fff; text-decoration: none; font: 600 .9rem "Open Sans", sans-serif; }
+.tr-certbtn:hover { background: var(--ia-red); border-color: var(--ia-red); }

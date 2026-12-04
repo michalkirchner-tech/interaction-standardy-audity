@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1e1e1e">
+<link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png">
+<title>Tvorba certifikátů | INTERACTION</title>
+<style>html.ia-guard body{visibility:hidden}</style>
+<script>document.documentElement.classList.add("ia-guard")</script>
+<script type="module" src="../js/guard.js?v=20261121c"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--red:#E21F25;--ink:#1e1e1e;--ink2:#2b3038;--muted:#6b7280;--line:#e3e6ea;--soft:#f5f6f8;--bg:#eef0f3}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Open Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
+h1,h2,h3{font-family:Poppins,sans-serif}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 22px;background:var(--ink);color:#fff;border-bottom:3px solid var(--red)}
+.topbar .l{display:flex;align-items:center;gap:12px}
+.home{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:var(--red);color:#fff}
+.topbar h1{margin:0;font-size:1rem;font-weight:600}
+.topbar h1 small{display:block;font:400 .75rem "Open Sans",sans-serif;opacity:.75}
+.btn{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:8px;padding:9px 14px;font:600 .88rem "Open Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.btn.solid{background:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.5;cursor:wait}
+.wrap{display:grid;grid-template-columns:430px minmax(0,1fr);gap:24px;max-width:1500px;margin:0 auto;padding:22px}
+.panel{background:#fff;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.05);padding:18px 20px;align-self:start;position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto}
+.panel h3{margin:18px 0 8px;font-size:.95rem;display:flex;justify-content:space-between;align-items:center}
+.panel h3:first-child{margin-top:0}
+.f{display:block;margin-bottom:10px}
+.f span{display:block;font:600 .72rem Poppins,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.f input,.f textarea,.f select,.row input,.row select{width:100%;font:400 .92rem "Open Sans",sans-serif;padding:8px 10px;border:1px solid #cfd3d8;border-radius:8px;background:#fff}
+.f textarea{resize:vertical;min-height:54px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 8px;font:600 .86rem "Open Sans",sans-serif;cursor:pointer;color:var(--ink2)}
+.seg button.on{border-color:var(--red);background:#fdecee;color:#a50a14}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr) 30px;gap:6px;margin-bottom:6px;align-items:center}
+.row.t{grid-template-columns:minmax(0,1fr) 26px 26px 30px}
+.ic{border:1px solid var(--line);background:#fff;border-radius:8px;height:34px;cursor:pointer;color:var(--muted);font-size:1rem;padding:0}
+.ic:hover{color:var(--red);border-color:var(--red)}
+.add{border:1px dashed #b8bec6;background:#fff;border-radius:8px;padding:7px 10px;font:600 .82rem "Open Sans",sans-serif;cursor:pointer;color:var(--ink2);width:100%}
+.add:hover{border-color:var(--red);color:var(--red)}
+.mini{font:600 .76rem "Open Sans",sans-serif;color:var(--red);background:none;border:0;cursor:pointer;text-transform:none;letter-spacing:0}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem}
+.chk label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.hint{font-size:.78rem;color:var(--muted);margin:-4px 0 10px}
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+.pager{display:flex;align-items:center;gap:10px;font-size:.9rem;color:var(--ink2)}
+.pager button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+.scaler{width:100%;display:flex;justify-content:center}
+.paperbox{box-shadow:0 10px 40px rgba(0,0,0,.18);border-radius:4px;overflow:hidden;background:#fff}
+
+/* ================= CERTIFIKÁT (A4 = 794 × 1123 px) ================= */
+.cert{width:794px;height:1123px;position:relative;background:#fff;overflow:hidden;font-family:"Open Sans",sans-serif;color:var(--ink);transform-origin:top left}
+.cert .band{position:absolute;left:0;top:0;bottom:0;width:46px;background:var(--ink)}
+.cert .band::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;background:var(--red)}
+.cert .bandtxt{position:absolute;left:20px;top:50%;transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center;white-space:nowrap;color:rgba(255,255,255,.55);font:600 11px Poppins,sans-serif;letter-spacing:.45em}
+.cert .head{position:absolute;left:96px;right:56px;top:46px;display:flex;justify-content:space-between;align-items:center}
+.cert .ialogo{display:flex;align-items:center;gap:12px}
+.cert .ialogo svg{width:46px;height:45px}
+.cert .ialogo b{font:700 19px Poppins,sans-serif;letter-spacing:.06em}
+.cert .ialogo small{display:block;font:500 9.5px Poppins,sans-serif;letter-spacing:.22em;color:var(--muted);margin-top:1px}
+.cert .plogo img{max-height:54px;max-width:150px;object-fit:contain}
+.cert .illu{position:absolute;left:96px;right:56px;top:118px;height:300px;display:flex;align-items:flex-end;justify-content:center}
+.cert .illu img{max-width:100%;max-height:300px;object-fit:contain;opacity:.92}
+.cert .illu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.cert .title{position:absolute;left:96px;right:56px;top:420px}
+.cert .title .k{font:800 56px/1 Poppins,sans-serif;letter-spacing:.16em;color:var(--ink)}
+.cert .title .bar{width:86px;height:6px;background:var(--red);border-radius:3px;margin:16px 0 0}
+.cert .body{position:absolute;left:96px;right:56px;top:516px}
+.cert .lead{font:500 14px Poppins,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.cert .name{font:700 40px/1.12 Poppins,sans-serif;margin:8px 0 14px;color:var(--ink)}
+.cert .txt{font-size:16.5px;line-height:1.55;color:var(--ink2);max-width:600px}
+.cert .txt .course{font:700 17.5px Poppins,sans-serif;color:var(--red)}
+.cert .topics{margin-top:22px;background:var(--soft);border-radius:14px;padding:16px 22px 14px;max-width:620px}
+.cert .topics .h{font:600 11px Poppins,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.cert .topics ul{list-style:none;margin:0;padding:0;columns:2;column-gap:26px}
+.cert .topics li{position:relative;padding:3px 0 3px 20px;font-size:13.5px;line-height:1.35;break-inside:avoid;color:var(--ink2)}
+.cert .topics li::before{content:"";position:absolute;left:2px;top:9px;width:9px;height:9px;border-radius:2px;background:var(--red)}
+.cert .topics.one ul{columns:1}
+.cert .foot{position:absolute;left:96px;right:56px;bottom:86px;display:flex;justify-content:space-between;align-items:flex-end}
+.cert .sign{min-width:230px}
+.cert .sign .img{height:56px;display:flex;align-items:flex-end}
+.cert .sign .img img{max-height:56px}
+.cert .sign .line{border-top:1.5px solid var(--ink);padding-top:6px;font:600 14px Poppins,sans-serif}
+.cert .sign .fn{font-size:12.5px;color:var(--muted)}
+.cert .place{text-align:right;font-size:13.5px;color:var(--ink2)}
+.cert .place b{display:block;font:600 14px Poppins,sans-serif;color:var(--ink)}
+.cert .partners{position:absolute;left:96px;right:56px;bottom:22px;display:flex;align-items:center;gap:26px;height:44px}
+.cert .partners img{max-height:40px;max-width:140px;object-fit:contain}
+.cert .partners .lbl{font:600 9.5px Poppins,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9aa1a9}
+.cert .addr{position:absolute;right:56px;bottom:30px;font-size:10.5px;color:#9aa1a9;text-align:right;line-height:1.4}
+@media(max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="l">
+    <a href="../#skoleni" class="home" title="Zpět na Školení" aria-label="Zpět na Školení"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-6h3v6h5V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <h1>Tvorba certifikátů<small>Školení · INTERACTION</small></h1>
+  </div>
+  <div><button class="btn solid" id="pdfBtn" type="button">Stáhnout PDF</button></div>
+</div>
+
+<div class="wrap">
+  <aside class="panel" id="panel">
+    <h3>Šablona</h3>
+    <div class="seg" id="tpl">
+      <button type="button" data-t="kar">Karosář</button>
+      <button type="button" data-t="lak">Lakýrník</button>
+      <button type="button" data-t="none">Bez ilustrace</button>
+    </div>
+
+    <h3>Účastníci <button type="button" class="mini" id="bulkBtn">vložit seznam jmen</button></h3>
+    <div id="people"></div>
+    <button type="button" class="add" id="addPerson">+ Přidat účastníka</button>
+    <div id="bulkBox" hidden style="margin-top:8px">
+      <label class="f"><span>Jedno jméno na řádek</span><textarea id="bulkTxt" rows="5" placeholder="Jan Novák&#10;paní Jana Nováková"></textarea></label>
+      <div class="hint">Na začátek řádku můžete napsat „pan“ nebo „paní“. Bez toho se použije „pan“.</div>
+      <button type="button" class="add" id="bulkAdd">Přidat jména ze seznamu</button>
+    </div>
+
+    <h3>Školení</h3>
+    <label class="f"><span>Název školení</span><input id="course"></label>
+    <label class="f"><span>Doplňující text (za názvem školení)</span><textarea id="extra" rows="2"></textarea></label>
+    <div class="two">
+      <label class="f"><span>Datum od</span><input type="date" id="dFrom"></label>
+      <label class="f"><span>Datum do (vícedenní)</span><input type="date" id="dTo"></label>
+    </div>
+
+    <h3>Témata školení</h3>
+    <div id="topics"></div>
+    <button type="button" class="add" id="addTopic">+ Přidat téma</button>
+
+    <h3>Podpis a místo</h3>
+    <div class="two">
+      <label class="f"><span>Místo</span><input id="place"></label>
+      <label class="f"><span>Datum vystavení</span><input type="date" id="dIssue"></label>
+    </div>
+    <div class="two">
+      <label class="f"><span>Podepisuje</span><input id="signName"></label>
+      <label class="f"><span>Funkce</span><input id="signRole"></label>
+    </div>
+    <div class="chk" style="margin-bottom:10px"><label><input type="checkbox" id="signImg"> vložit podpis</label></div>
+
+    <h3>Loga partnerů</h3>
+    <div class="chk" id="partners"></div>
+    <div class="hint" style="margin-top:8px">První zaškrtnuté logo se zobrazí vpravo nahoře, ostatní dole.</div>
+  </aside>
+
+  <section class="stage">
+    <div class="pager"><button type="button" id="prev">‹</button><span id="pgInfo"></span><button type="button" id="next">›</button></div>
+    <div class="scaler" id="scaler"><div class="paperbox" id="paperbox"><div id="certHost"></div></div></div>
+  </section>
+</div>
+
+<script src="../assets/vendor/html2canvas.min.js"></script>
+<script src="../assets/vendor/jspdf.umd.min.js"></script>
+<script>
+(function(){
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const A = "../assets/cert/";
+const PARTNERS = [
+  { id: "spies", name: "Spies Hecker", src: A + "spies-hecker.png" },
+  { id: "axalta", name: "Axalta", src: A + "axalta.png" },
+  { id: "perma", name: "Permasolid Speed-TEC", src: A + "permasolid-speedtec.png" },
+];
+const TEMPLATES = {
+  kar: { illu: A + "ilustrace-karosar.png", course: "školení karosářů", extra: "zaměřené na moderní technologie oprav vozidel po nehodách.",
+    topics: ["Bezpečnost práce a ochrana zdraví","Ochrana majetku zákazníka","Konstrukce karoserie","Opravy poškozených dílů karoserie","Dokončovací karosářské práce","PDR opravy karoserie","Vybavení karosárny a nové technologie"], partners: ["spies"] },
+  lak: { illu: A + "ilustrace-lakyrnik.png", course: "Efektivní lakování", extra: "zaměřené na opravy vozidel po nehodách.",
+    topics: ["Rychlé materiály – Speed TEC","UV technologie Roberlo","Aku systém leštění","Leštění Cars System"], partners: ["axalta","spies","perma"] },
+  none: { illu: "", course: "", extra: "", topics: [], partners: [] },
+};
+const today = () => new Date().toISOString().slice(0,10);
+const czDate = iso => { if (!iso) return ""; const [y,m,d] = iso.split("-"); return `${+d}. ${+m}. ${y}`; };
+const czShort = (a, b) => { const [y1,m1,d1] = a.split("-"), [y2] = b.split("-"); return y1 === y2 ? `${+d1}. ${+m1}.` : czDate(a); };
+
+// ---------- stav (pamatuje se v tomto prohlížeči) ----------
+const KEY = "ia-cert-v1";
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || !S.tpl) S = newState("kar");
+function newState(t) {
+  const T = TEMPLATES[t];
+  return { tpl: t, people: [{ g: "m", n: "" }], course: T.course, extra: T.extra, dFrom: today(), dTo: "", topics: T.topics.slice(),
+    place: "V Nupakách", dIssue: "", signName: "Michal Kirchner", signRole: "Brand Manager", signImg: true, partners: T.partners.slice() };
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let page = 0;
+
+// ---------- formulář ----------
+const $ = id => document.getElementById(id);
+function drawForm() {
+  document.querySelectorAll("#tpl button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tpl));
+  $("people").innerHTML = S.people.map((p, i) => `<div class="row">
+      <select data-pg="${i}"><option value="m"${p.g === "m" ? " selected" : ""}>pan</option><option value="f"${p.g === "f" ? " selected" : ""}>paní</option></select>
+      <input data-pn="${i}" value="${esc(p.n)}" placeholder="Jméno a příjmení">
+      <button type="button" class="ic" data-pdel="${i}" title="Odebrat">×</button></div>`).join("");
+  $("topics").innerHTML = S.topics.map((t, i) => `<div class="row t">
+      <input data-tt="${i}" value="${esc(t)}" placeholder="Téma">
+      <button type="button" class="ic" data-tup="${i}" title="Posunout nahoru">↑</button>
+      <button type="button" class="ic" data-tdn="${i}" title="Posunout dolů">↓</button>
+      <button type="button" class="ic" data-tdel="${i}" title="Odebrat">×</button></div>`).join("");
+  for (const k of ["course","extra","dFrom","dTo","place","dIssue","signName","signRole"]) $(k).value = S[k] || "";
+  $("signImg").checked = !!S.signImg;
+  $("partners").innerHTML = PARTNERS.map(p => `<label><input type="checkbox" data-pp="${p.id}"${S.partners.includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`).join("");
+}
+function update() { save(); drawCert(); }
+
+document.getElementById("panel").addEventListener("input", e => {
+  const t = e.target, d = t.dataset;
+  if (d.pn != null) S.people[+d.pn].n = t.value;
+  else if (d.tt != null) S.topics[+d.tt] = t.value;
+  else if (t.id && t.id in S && t.type !== "checkbox") S[t.id] = t.value;
+  update();
+});
+document.getElementById("panel").addEventListener("change", e => {
+  const t = e.target, d = t.dataset;
+  if (d.pg != null) S.people[+d.pg].g = t.value;
+  else if (d.pp) S.partners = PARTNERS.map(p => p.id).filter(id => id === d.pp ? t.checked : S.partners.includes(id));
+  else if (t.id === "signImg") S.signImg = t.checked;
+  update();
+});
+document.getElementById("panel").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.t) {
+    if (d.t === S.tpl) return;
+    const T = TEMPLATES[d.t], keep = S.people;
+    if (!confirm("Přepnout šablonu? Název školení, doplňující text, témata a loga se nahradí výchozími pro tuto šablonu. Účastníci zůstanou.")) return;
+    S = { ...newState(d.t), people: keep, dFrom: S.dFrom, dTo: S.dTo, dIssue: S.dIssue, place: S.place, signName: S.signName, signRole: S.signRole, signImg: S.signImg };
+  }
+  else if (d.pdel != null) { S.people.splice(+d.pdel, 1); if (!S.people.length) S.people.push({ g: "m", n: "" }); }
+  else if (d.tdel != null) S.topics.splice(+d.tdel, 1);
+  else if (d.tup != null && +d.tup > 0) { const i = +d.tup; [S.topics[i-1], S.topics[i]] = [S.topics[i], S.topics[i-1]]; }
+  else if (d.tdn != null && +d.tdn < S.topics.length - 1) { const i = +d.tdn; [S.topics[i+1], S.topics[i]] = [S.topics[i], S.topics[i+1]]; }
+  else if (b.id === "addPerson") { S.people.push({ g: "m", n: "" }); page = S.people.length - 1; drawForm(); update(); $("people").querySelector(`[data-pn="${page}"]`).focus(); return; }
+  else if (b.id === "addTopic") { S.topics.push(""); drawForm(); update(); $("topics").querySelector(`[data-tt="${S.topics.length - 1}"]`).focus(); return; }
+  else if (b.id === "bulkBtn") { $("bulkBox").hidden = !$("bulkBox").hidden; return; }
+  else if (b.id === "bulkAdd") {
+    const lines = $("bulkTxt").value.split(/\n/).map(s => s.trim()).filter(Boolean);
+    const add = lines.map(l => { const m = /^(pan|paní|pani)\s+(.+)$/i.exec(l); return m ? { g: /^pan$/i.test(m[1]) ? "m" : "f", n: m[2] } : { g: "m", n: l }; });
+    S.people = S.people.filter(p => p.n.trim()).concat(add); if (!S.people.length) S.people.push({ g: "m", n: "" });
+    $("bulkTxt").value = ""; $("bulkBox").hidden = true;
+  }
+  else return;
+  drawForm(); update();
+});
+
+// ---------- certifikát ----------
+function certHtml(p) {
+  const f = p.g === "f";
+  const dates = S.dTo && S.dTo !== S.dFrom && S.dFrom ? `Ve dnech ${czShort(S.dFrom, S.dTo)} – ${czDate(S.dTo)}` : `Dne ${czDate(S.dFrom || today())}`;
+  const T = TEMPLATES[S.tpl];
+  const parts = PARTNERS.filter(x => S.partners.includes(x.id));
+  const top = parts[0], rest = parts.slice(1);
+  const topics = S.topics.map(t => t.trim()).filter(Boolean);
+  const issue = S.dIssue || S.dTo || S.dFrom || today();
+  const course = (S.course || "").trim();
+  const lowerCourse = /^školení\s/i.test(course);
+  return `<div class="cert">
+    <div class="band"><div class="bandtxt">INTERACTION · ŠKOLICÍ STŘEDISKO</div></div>
+    <div class="head">
+      <div class="ialogo"><svg viewBox="0 0 94 92"><rect width="94" height="92" rx="4" fill="#E21F25"/><rect x="9" y="10" width="77" height="16" fill="#fff"/><path d="M9 84V44a13 13 0 0 1 13-13h51a13 13 0 0 1 13 13v40z" fill="#fff"/><rect x="24" y="46" width="46" height="10" fill="#E21F25"/><rect x="24" y="72" width="46" height="12" fill="#E21F25"/></svg>
+        <div><b>INTERACTION</b><small>ŠKOLICÍ STŘEDISKO</small></div></div>
+      ${top ? `<div class="plogo"><img src="${top.src}" alt="${esc(top.name)}"></div>` : ""}
+    </div>
+    ${T.illu ? `<div class="illu"><img src="${T.illu}" alt=""></div>` : ""}
+    <div class="title" style="${T.illu ? "" : "top:200px"}"><div class="k">CERTIFIKÁT</div><div class="bar"></div></div>
+    <div class="body" style="${T.illu ? "" : "top:300px"}">
+      <div class="lead">Tímto potvrzujeme, že ${f ? "paní" : "pan"}</div>
+      <div class="name">${esc(p.n.trim() || "Jméno a příjmení")}</div>
+      <div class="txt">${esc(dates)} úspěšně ${f ? "absolvovala" : "absolvoval"} ${lowerCourse ? "" : "školení "}<span class="course">${esc(course || "…")}</span>${S.extra.trim() ? (/^[,.]/.test(S.extra.trim()) ? "" : ", ") + esc(S.extra.trim()) : "."}</div>
+      ${topics.length ? `<div class="topics${topics.length <= 4 ? " one" : ""}"><div class="h">Obsah školení</div><ul>${topics.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+    </div>
+    <div class="foot">
+      <div class="sign"><div class="img">${S.signImg ? `<img src="${A}podpis.png" alt="">` : ""}</div><div class="line">${esc(S.signName)}</div><div class="fn">${esc(S.signRole)}</div></div>
+      <div class="place"><b>${esc(S.place)}</b>${esc(czDate(issue))}</div>
+    </div>
+    ${rest.length ? `<div class="partners"><span class="lbl">Partneři školení</span>${rest.map(x => `<img src="${x.src}" alt="${esc(x.name)}">`).join("")}</div>`
+      : `<div class="addr">INTERACTION s.r.o. · Komerční 467, Nupaky</div>`}
+  </div>`;
+}
+function drawCert() {
+  const list = S.people;
+  if (page >= list.length) page = list.length - 1;
+  $("certHost").innerHTML = certHtml(list[page]);
+  $("pgInfo").textContent = `Certifikát ${page + 1} z ${list.length}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= list.length - 1;
+  fit();
+}
+function fit() {
+  const avail = Math.min($("scaler").clientWidth, 900), sc = Math.min(1, (avail - 8) / 794);
+  const c = $("certHost").firstElementChild; if (!c) return;
+  c.style.transform = `scale(${sc})`;
+  $("paperbox").style.width = 794 * sc + "px"; $("paperbox").style.height = 1123 * sc + "px";
+}
+window.addEventListener("resize", fit);
+$("prev").onclick = () => { if (page > 0) { page--; drawCert(); } };
+$("next").onclick = () => { if (page < S.people.length - 1) { page++; drawCert(); } };
+
+// ---------- PDF ----------
+$("pdfBtn").onclick = async () => {
+  const people = S.people.filter(p => p.n.trim());
+  if (!people.length) { alert("Doplňte prosím jméno alespoň jednoho účastníka."); return; }
+  if (!S.course.trim()) { alert("Doplňte prosím název školení."); return; }
+  const btn = $("pdfBtn"); btn.disabled = true;
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:794px";
+  document.body.appendChild(host);
+  try {
+    await document.fonts.ready;
+    const pdf = new jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    for (let i = 0; i < people.length; i++) {
+      btn.textContent = `Vytvářím ${i + 1}/${people.length}…`;
+      host.innerHTML = certHtml(people[i]);
+      await Promise.all([...host.querySelectorAll("img")].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+      const canvas = await html2canvas(host.firstElementChild, { scale: 2.5, backgroundColor: "#ffffff", useCORS: true, logging: false });
+      if (i) pdf.addPage();
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+    }
+    const slug = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    const name = people.length === 1 ? slug(people[0].n) : `${people.length}_ucastniku`;
+    pdf.save(`Certifikat_${slug(S.course).slice(0, 40)}_${name}.pdf`);
+  } catch (e) { alert("PDF se nepodařilo vytvořit: " + e.message); }
+  finally { host.remove(); btn.disabled = false; btn.textContent = "Stáhnout PDF"; }
+};
+
+drawForm(); drawCert();
+})();
+</script>
+</body>
+</html>

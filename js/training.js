@@ -71,11 +71,13 @@ function evalPerson(p, courses) {
 // ---------- úvodní stránka Školení + vyhledávání napříč značkami ----------
 let homeQuery = ""; // poslední hledaný text – zůstane po návratu ze seznamu
 
-export async function renderTrainingHome(app, attachTilt) {
+export async function renderTrainingHome(app, attachTilt, profile) {
+  const isAdmin = profile?.role === "admin";
   document.title = "Školení | INTERACTION";
   app.innerHTML = `
     <section class="hero tr-hero"><h1>Školení</h1><p>Vyberte značku, nebo hledejte napříč všemi značkami</p>
       <div class="tr-search"><input type="search" id="trSearch" placeholder="Název servisu nebo příjmení účastníka…" value="${esc(homeQuery)}" autocomplete="off"></div>
+      ${isAdmin ? `<a class="tr-certbtn" href="certifikaty/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 8h10M7 12h6"/><circle cx="16" cy="17" r="3"/><path d="m14.5 19.5-1 3 2.5-1.2 2.5 1.2-1-3"/></g></svg>Tvorba certifikátů</a>` : ""}
     </section>
     <section id="trResults" class="tr-results" hidden></section>
     <section class="grid" id="trTiles">
