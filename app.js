@@ -2,7 +2,7 @@
 import { supabase, getProfile } from "./js/supabase.js?v=20261121c";
 import { exportPdf, exportXlsx } from "./js/export.js?v=20261121c";
 import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261121c";
-import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261121c";
+import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261207e";
 import { renderUsers } from "./js/users.js?v=20261121c";
 import { openGallery } from "./js/gallery.js?v=20261121c";
 import { openPreview } from "./js/preview.js?v=20261121c";
