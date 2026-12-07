@@ -871,3 +871,6 @@ body.gal-open { overflow: hidden; }
 .pv-grow{display:grid;grid-template-columns:200px 1fr auto;gap:8px;margin-bottom:6px}
 .pv-grow input{font:inherit;padding:7px 9px;border:1px solid var(--ia-light);border-radius:8px}
 @media (max-width:900px){.pv-cols{grid-template-columns:1fr}.pv-hero{grid-template-columns:1fr}.pv-grow{grid-template-columns:1fr auto}.pv-grow .pv-gk{grid-column:1}}
+
+.pv-search{margin:0 0 14px}.pv-search input{width:100%;font:inherit;padding:10px 14px;border:2px solid var(--ia-light);border-radius:10px;background:#fff}
+.pv-search input:focus{border-color:var(--ia-blue);outline:none}

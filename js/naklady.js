@@ -1,6 +1,8 @@
 // Náklady střediska 104 – spotřeba materiálu podle výdejek (jen pro administrátora)
 import { supabase } from "./supabase.js?v=20261121c";
 import { printHtml, writeBook, XS } from "./obrat-out.js?v=20261204e";
+import { loadPairGroups, pairSelectHtml } from "./parovani.js?v=20261207b";
+let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
@@ -40,7 +42,7 @@ export async function renderNaklady(app) {
         <p>Spotřeba materiálu podle výdejek – školení, testování, předváděčky, ostatní. Vidí jen administrátor.</p></div></div>
       <div id="nkBox"><div class="empty">Načítám…</div></div>
     </section>`;
-  try { [items, plans] = await Promise.all([loadCosts(), loadCostPlans()]); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
+  try { [items, plans, pgroups] = await Promise.all([loadCosts(), loadCostPlans(), loadPairGroups().catch(() => [])]); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
   if (!items.some(i => i.year === year) && items.length) year = Math.max(...items.map(i => i.year));
   draw();
 }
@@ -131,6 +133,7 @@ function form() {
       <label>Číslo výdejky<input name="doc_no" value="${esc(i.doc_no || "")}" placeholder="např. 26VYD0900123"></label>
       <label>Částka (Kč)<input name="amount" inputmode="decimal" value="${i.amount != null ? kc2(i.amount) : ""}" required></label>
       <label class="ob-wide">Poznámka<input name="note" value="${esc(i.note || "")}"></label>
+      ${pgroups.length ? `<label class="ob-pair">Skupina párování <small>(proti ${"obratu"})</small>${pairSelectHtml(i, "cost", pgroups)}</label>` : ""}
     </div><div class="ob-msg" id="nkMsg"></div>
     <button type="submit" class="btn-save">Uložit</button><button type="button" class="btn-logout" id="nkCancel">Zrušit</button></form>`;
   const f = document.getElementById("nkF");
@@ -142,7 +145,7 @@ function form() {
     if (amt == null || isNaN(amt)) { msg.textContent = "Zadej částku jako číslo."; return; }
     const doc = f.doc_no.value.trim();
     if (doc && !editId && items.some(x => x.doc_no === doc) && !confirm(`Výdejka ${doc} už je uložená. Přesto uložit znovu?`)) return;
-    const rec = { year: +f.year.value, month: +f.month.value, category: f.category.value, customer: f.customer.value.trim() || null,
+    const rec = { pair_group: f.pair_group ? f.pair_group.value || null : (editId ? items.find(x => x.id === editId).pair_group : null), year: +f.year.value, month: +f.month.value, category: f.category.value, customer: f.customer.value.trim() || null,
       action: f.action.value.trim() || null, doc_no: doc || null, amount: amt, note: f.note.value.trim() || null, updated_at: new Date().toISOString() };
     f.querySelector("button[type=submit]").disabled = true;
     const r = editId ? await supabase.from("cost_items").update(rec).eq("id", editId).select().single()

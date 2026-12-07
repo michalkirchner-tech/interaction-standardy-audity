@@ -3,6 +3,8 @@
 import { supabase } from "./supabase.js?v=20261121c";
 import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204e";
 import { parseInvoice } from "./obrat-invoice.js?v=20261204e";
+import { loadPairGroups, pairSelectHtml } from "./parovani.js?v=20261207b";
+let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
@@ -27,6 +29,7 @@ async function load() {
   ]);
   if (a.error) throw a.error; if (b.error) throw b.error;
   items = a.data; years = b.data;
+  try { pgroups = await loadPairGroups(); } catch { pgroups = []; }
 }
 
 // skutečnost za rok a službu: položky, nebo (u starších let) zapsaný roční obrat
@@ -183,6 +186,7 @@ function form(pre, inv) {
       <label>Částka bez DPH (Kč)<input name="amount" inputmode="decimal" value="${i.amount != null ? kc2(i.amount) : ""}" required></label>
       <label>Číslo faktury<input name="invoice_no" value="${esc(i.invoice_no || "")}"></label>
       <label class="ob-wide">Poznámka<input name="note" value="${esc(i.note || "")}"></label>
+      ${pgroups.length ? `<label class="ob-pair">Skupina párování <small>(proti ${"nákladům"})</small>${pairSelectHtml(i, "rev", pgroups)}</label>` : ""}
     </div>
     <datalist id="obCust">${[...new Set(items.map(x => x.customer).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs")).map(c => `<option value="${esc(c)}">`).join("")}</datalist>
     <div class="ob-msg" id="obMsg"></div>
@@ -198,7 +202,7 @@ function form(pre, inv) {
     e.preventDefault();
     const amt = parseNum(f.amount.value), msg = document.getElementById("obMsg");
     if (amt == null || isNaN(amt)) { msg.textContent = "Zadej částku jako číslo."; return; }
-    const rec = { year: +f.year.value, month: +f.month.value, service: f.service.value, client: f.service.value === "audit" ? f.client.value : null,
+    const rec = { pair_group: f.pair_group ? f.pair_group.value || null : (editId ? items.find(x => x.id === editId).pair_group : null), year: +f.year.value, month: +f.month.value, service: f.service.value, client: f.service.value === "audit" ? f.client.value : null,
       course: f.course.value.trim() || null, customer: f.customer.value.trim() || null, amount: amt,
       invoice_no: f.invoice_no.value.trim() || null, note: f.note.value.trim() || null, updated_at: new Date().toISOString() };
     f.querySelector("button[type=submit]").disabled = true;

@@ -12,7 +12,7 @@ const kc2 = v => Number(v).toLocaleString("cs-CZ", { minimumFractionDigits: 0, m
 const sumOf = a => a.reduce((t, i) => t + Number(i.amount), 0);
 const C_REV = "#2F6BC8", C_COST = "#E91929";
 
-let rev = [], cost = [], groups = [], year = new Date().getFullYear(), opt = { audit: false, allCost: false }, open = null;
+let rev = [], cost = [], groups = [], year = new Date().getFullYear(), opt = { audit: false, allCost: false }, open = null, q = "";
 
 // ---------- automatické přiřazení ----------
 const norm = s => String(s || "").toLocaleLowerCase("cs");
@@ -29,8 +29,16 @@ function hit(text, kw) {
   return false;
 }
 const kws = g => g.keywords.split(",").map(s => s.trim()).filter(Boolean);
-const textOf = (i, kind) => kind === "rev" ? [i.customer, i.course, i.note, i.client].join(" | ") : [i.customer, i.action, i.note].join(" | ");
-function autoGroup(i, kind) { const t = textOf(i, kind); return groups.find(g => kws(g).some(k => hit(t, k))) || null; }
+export function matchGroup(i, kind, gs) { const t = [kind === "rev" ? [i.customer, i.course, i.note, i.client] : [i.customer, i.action, i.note]].flat().join(" | "); return gs.find(g => kws(g).some(k => hit(t, k))) || null; }
+export async function loadPairGroups() { const { data, error } = await supabase.from("pair_groups").select("*").order("sort"); if (error) throw error; return data; }
+// rozbalovací seznam pro formuláře (Obrat, Náklady)
+export function pairSelectHtml(i, kind, gs, name = "pair_group") {
+  const auto = matchGroup(i, kind, gs);
+  return `<select name="${name}"><option value=""${!i.pair_group ? " selected" : ""}>automaticky${auto ? ` (${esc(auto.name)})` : " (nespárováno)"}</option>
+    ${gs.map(g => `<option value="${g.id}"${i.pair_group === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}
+    <option value="none"${i.pair_group === "none" ? " selected" : ""}>nepárovat</option></select>`;
+}
+function autoGroup(i, kind) { return matchGroup(i, kind, groups); }
 function groupOf(i, kind) {
   if (i.pair_group === "none") return null;
   if (i.pair_group) return groups.find(g => g.id === i.pair_group) || autoGroup(i, kind);
@@ -55,8 +63,9 @@ export async function renderParovani(app) {
 }
 
 const inYear = i => year === "all" || i.year === year;
-const revSet = () => rev.filter(i => inYear(i) && (opt.audit || (i.service !== "audit" && i.service !== "elearn")));
-const costSet = () => cost.filter(i => inYear(i) && (opt.allCost || i.category === "skoleni"));
+const revOk = i => opt.audit || (i.service !== "audit" && i.service !== "elearn"), costOk = i => opt.allCost || i.category === "skoleni";
+const revSet = () => rev.filter(i => inYear(i) && revOk(i));
+const costSet = () => cost.filter(i => inYear(i) && costOk(i));
 
 function rows() {
   const R = revSet(), C = costSet();
@@ -87,6 +96,7 @@ function draw() {
       <span class="ob-exp"><button type="button" class="btn-logout" id="pvGrp">⚙ Skupiny a klíčová slova</button><button type="button" class="btn-logout" id="pvXls">⬇ Excel</button></span>
     </div>
     <div id="pvGroups"></div>
+    <div class="pv-search"><input id="pvQ" type="search" placeholder="🔍 Najít položku obratu nebo výdejku – zákazník, školení, číslo výdejky / faktury, částka…" value="${esc(q)}"></div>
     <div class="ob-hero pv-hero">
       <div><div class="ob-hl">Spárovaný obrat</div><div class="ob-hv">${kc(totR)}</div></div>
       <div><div class="ob-hl">Spárované náklady</div><div class="ob-hv">${kc(totC)}</div></div>
@@ -106,7 +116,19 @@ function draw() {
     const go = () => { open = open === tr.dataset.g ? null : tr.dataset.g; draw(); if (open) document.getElementById("pvDetail").scrollIntoView({ behavior: "smooth", block: "start" }); };
     tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); };
   });
-  if (open) detail(rs.find(x => (x.g ? x.g.id : "_un") === open));
+  const qi = document.getElementById("pvQ");
+  let tmr; qi.oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { q = qi.value; open = null; box.querySelectorAll(".pv-open").forEach(r => r.classList.remove("pv-open")); showDetail(rs); }, 200); };
+  showDetail(rs);
+}
+function showDetail(rs) {
+  const el = document.getElementById("pvDetail"); if (!el) return;
+  const t = q.trim().toLocaleLowerCase("cs");
+  if (t.length >= 2) {
+    const m = (i, f) => f.some(v => String(v ?? "").toLocaleLowerCase("cs").includes(t)) || kc2(i.amount).replace(/\s/g, "").includes(t.replace(/\s/g, ""));
+    detail({ search: true, r: rev.filter(i => inYear(i) && m(i, [i.customer, i.course, i.invoice_no, i.note, i.client])),
+      c: cost.filter(i => inYear(i) && m(i, [i.customer, i.action, i.doc_no, i.note])) });
+  } else if (open) detail(rs.find(x => (x.g ? x.g.id : "_un") === open));
+  else el.innerHTML = "";
 }
 
 function sel(i, kind) {
@@ -119,16 +141,17 @@ function sel(i, kind) {
 function detail(x) {
   if (!x) return;
   const yr = i => year === "all" ? i.year + " · " : "";
+  if (x.search && !x.r.length && !x.c.length) { document.getElementById("pvDetail").innerHTML = `<div class="empty">Nic nenalezeno${year === "all" ? "" : ` v roce ${year} – zkus „všechny roky“`}.</div>`; return; }
   const r = [...x.r].sort((a, b) => a.year - b.year || a.month - b.month), c = [...x.c].sort((a, b) => a.year - b.year || a.month - b.month);
   document.getElementById("pvDetail").innerHTML = `
-    <h3 class="ob-h3">${x.g ? esc(x.g.name) : "Nespárované položky"}${x.g ? ` <small class="pv-kw">klíčová slova: ${esc(x.g.keywords)}</small>` : ""}</h3>
+    <h3 class="ob-h3">${x.search ? `Výsledky hledání „${esc(q.trim())}“ <small class="pv-kw">${year === "all" ? "všechny roky" : "rok " + year} · v seznamu vpravo u položky vidíš, kam patří, a můžeš ji přeřadit</small>` : x.g ? esc(x.g.name) : "Nespárované položky"}${!x.search && x.g ? ` <small class="pv-kw">klíčová slova: ${esc(x.g.keywords)}</small>` : ""}</h3>
     <div class="pv-cols">
       <div><h4><span class="st-sw" style="background:${C_REV}"></span> Obrat · ${kc(sumOf(r))}</h4>
         ${r.length ? `<div class="ob-tw"><table class="res-table ob-table"><tbody>${r.map(i => `<tr><td>${yr(i)}${MONTHS[i.month - 1]}<div class="ob-note">${SVN[i.service]}${i.client ? " · " + esc(i.client) : ""}</div></td>
-          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.course || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "rev")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádný obrat.</div>`}</div>
+          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.course || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "rev")}${x.search && !revOk(i) ? `<div class="ob-note">nezapočítává se (audit – zapni „včetně auditů“)</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádný obrat.</div>`}</div>
       <div><h4><span class="st-sw" style="background:${C_COST}"></span> Náklady · ${kc(sumOf(c))}</h4>
         ${c.length ? `<div class="ob-tw"><table class="res-table ob-table"><tbody>${c.map(i => `<tr><td>${yr(i)}${MONTHS[i.month - 1]}<div class="ob-note">${CTN[i.category]} · ${esc(i.doc_no || "")}</div></td>
-          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.action || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "cost")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádné náklady.</div>`}</div>
+          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.action || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "cost")}${x.search && !costOk(i) ? `<div class="ob-note">nezapočítává se (zapni „všechny náklady“)</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádné náklady.</div>`}</div>
     </div>`;
   document.querySelectorAll(".pv-sel").forEach(s => s.onchange = async () => {
     const tbl = s.dataset.k === "rev" ? "rev_items" : "cost_items", arr = s.dataset.k === "rev" ? rev : cost;
