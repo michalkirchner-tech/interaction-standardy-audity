@@ -3,7 +3,7 @@
 import { supabase } from "./supabase.js?v=20261121c";
 import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204e";
 import { parseInvoice } from "./obrat-invoice.js?v=20261204e";
-import { loadPairGroups, pairSelectHtml } from "./parovani.js?v=20261207b";
+import { loadPairGroups, pairSelectHtml } from "./parovani.js?v=20261207c";
 let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

@@ -874,3 +874,10 @@ body.gal-open { overflow: hidden; }
 
 .pv-search{margin:0 0 14px}.pv-search input{width:100%;font:inherit;padding:10px 14px;border:2px solid var(--ia-light);border-radius:10px;background:#fff}
 .pv-search input:focus{border-color:var(--ia-blue);outline:none}
+
+.pv-bulk{background:#eef3fb;border:1px solid #c9d8f0;border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.pv-bulk-t{font-weight:600;margin-bottom:8px}
+.pv-bulk-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.pv-bulk-r select,.pv-bulk-r input{font:inherit;padding:7px 10px;border:1px solid var(--ia-light);border-radius:8px;background:#fff}
+.pv-bulk-r input{min-width:220px}.pv-bulk-r .btn-save{margin:0}
+.pv-bulk .pv-help{margin:6px 0 0}
