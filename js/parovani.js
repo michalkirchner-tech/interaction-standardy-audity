@@ -30,6 +30,18 @@ function hit(text, kw) {
 }
 const kws = g => g.keywords.split(",").map(s => s.trim()).filter(Boolean);
 export function matchGroup(i, kind, gs) { const t = [kind === "rev" ? [i.customer, i.course, i.note, i.client] : [i.customer, i.action, i.note]].flat().join(" | "); return gs.find(g => kws(g).some(k => hit(t, k))) || null; }
+// otevře Párování s hledáním podle názvu položky (z Obratu / Nákladů)
+export function openPairing(i, kind) {
+  const q0 = (i.customer || (kind === "rev" ? i.course : i.action) || i.doc_no || i.invoice_no || "").trim();
+  try { sessionStorage.setItem("pv-preset", JSON.stringify({ q: q0, year: i.year, src: kind + ":" + i.id })); } catch { }
+  location.hash = "#parovani";
+}
+// štítek stavu párování pro seznamy
+export function pairTag(i, kind, gs) {
+  if (i.pair_group === "none") return `<span class="pv-tag off" title="Ručně vyřazeno z párování">nepárovat</span>`;
+  const g = (i.pair_group && gs.find(g => g.id === i.pair_group)) || matchGroup(i, kind, gs);
+  return g ? `<span class="pv-tag" title="${i.pair_group ? "Spárováno ručně" : "Spárováno automaticky podle klíčových slov"}">🔗 ${esc(g.name)}</span>` : "";
+}
 export async function loadPairGroups() { const { data, error } = await supabase.from("pair_groups").select("*").order("sort"); if (error) throw error; return data; }
 // rozbalovací seznam pro formuláře (Obrat, Náklady)
 export function pairSelectHtml(i, kind, gs, name = "pair_group") {
@@ -54,6 +66,8 @@ export async function renderParovani(app) {
         <p>Obrat ze školení proti spotřebě materiálu na ně – podle zákazníka nebo typu školení. Vidí jen administrátor.</p></div></div>
       <div id="pvBox"><div class="empty">Načítám…</div></div>
     </section>`;
+  try { const pre = JSON.parse(sessionStorage.getItem("pv-preset") || "null"); sessionStorage.removeItem("pv-preset");
+    if (pre) { q = pre.q || ""; year = pre.year ?? year; srcKey = pre.src || null; pickQ = null; open = null; } } catch { }
   try {
     const [a, b, c] = await Promise.all([supabase.from("rev_items").select("*"), supabase.from("cost_items").select("*"), supabase.from("pair_groups").select("*").order("sort")]);
     for (const r of [a, b, c]) if (r.error) throw r.error;
@@ -120,14 +134,26 @@ function draw() {
   let tmr; qi.oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { q = qi.value; open = null; box.querySelectorAll(".pv-open").forEach(r => r.classList.remove("pv-open")); showDetail(rs); }, 200); };
   showDetail(rs);
 }
+// ---------- hledání a ruční výběr položek ke spárování ----------
+let pick = new Set(), extra = { rev: new Set(), cost: new Set() }, pickQ = null, srcKey = null, addQ = { rev: "", cost: "" };
+const key = (kind, id) => kind + ":" + id;
+const matchQ = (i, kind, t) => (kind === "rev" ? [i.customer, i.course, i.invoice_no, i.note, i.client] : [i.customer, i.action, i.doc_no, i.note])
+  .some(v => String(v ?? "").toLocaleLowerCase("cs").includes(t)) || kc2(i.amount).replace(/\s/g, "").includes(t.replace(/\s/g, ""));
+function searchSet() {
+  const t = q.trim().toLocaleLowerCase("cs");
+  if (pickQ !== q.trim()) {   // nové hledání = vše zaškrtnuté, ruční přidání se zapomenou
+    pickQ = q.trim(); extra = { rev: new Set(), cost: new Set() }; addQ = { rev: "", cost: "" }; pick = null;
+    if (srcKey) { const [k, id] = srcKey.split(":"); extra[k].add(id); }   // položka, ze které uživatel přišel
+  }
+  const r = rev.filter(i => inYear(i) && (matchQ(i, "rev", t) || extra.rev.has(i.id)));
+  const c = cost.filter(i => inYear(i) && (matchQ(i, "cost", t) || extra.cost.has(i.id)));
+  if (!pick) pick = new Set([...r.map(i => key("rev", i.id)), ...c.map(i => key("cost", i.id))]);
+  return { search: true, r, c };
+}
 function showDetail(rs) {
   const el = document.getElementById("pvDetail"); if (!el) return;
-  const t = q.trim().toLocaleLowerCase("cs");
-  if (t.length >= 2) {
-    const m = (i, f) => f.some(v => String(v ?? "").toLocaleLowerCase("cs").includes(t)) || kc2(i.amount).replace(/\s/g, "").includes(t.replace(/\s/g, ""));
-    detail({ search: true, r: rev.filter(i => inYear(i) && m(i, [i.customer, i.course, i.invoice_no, i.note, i.client])),
-      c: cost.filter(i => inYear(i) && m(i, [i.customer, i.action, i.doc_no, i.note])) });
-  } else if (open) detail(rs.find(x => (x.g ? x.g.id : "_un") === open));
+  if (q.trim().length >= 2) detail(searchSet());
+  else if (open) detail(rs.find(x => (x.g ? x.g.id : "_un") === open));
   else el.innerHTML = "";
 }
 
@@ -138,24 +164,47 @@ function sel(i, kind) {
     ${groups.map(g => `<option value="${g.id}"${i.pair_group === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}
     <option value="none"${i.pair_group === "none" ? " selected" : ""}>nepárovat</option></select>`;
 }
+const stateTag = (i, kind) => { const g = groupOf(i, kind); return g ? `<span class="pv-tag">🔗 ${esc(g.name)}</span>` : `<span class="pv-tag off">${i.pair_group === "none" ? "nepárovat" : "nespárováno"}</span>`; };
+
 function detail(x) {
   if (!x) return;
+  const el = document.getElementById("pvDetail");
   const yr = i => year === "all" ? i.year + " · " : "";
-  if (x.search && !x.r.length && !x.c.length) { document.getElementById("pvDetail").innerHTML = `<div class="empty">Nic nenalezeno${year === "all" ? "" : ` v roce ${year} – zkus „všechny roky“`}.</div>`; return; }
   const r = [...x.r].sort((a, b) => a.year - b.year || a.month - b.month), c = [...x.c].sort((a, b) => a.year - b.year || a.month - b.month);
-  document.getElementById("pvDetail").innerHTML = `
-    <h3 class="ob-h3">${x.search ? `Výsledky hledání „${esc(q.trim())}“ <small class="pv-kw">${year === "all" ? "všechny roky" : "rok " + year} · v seznamu vpravo u položky vidíš, kam patří, a můžeš ji přeřadit</small>` : x.g ? esc(x.g.name) : "Nespárované položky"}${!x.search && x.g ? ` <small class="pv-kw">klíčová slova: ${esc(x.g.keywords)}</small>` : ""}</h3>
-    ${x.search ? bulkHtml(x) : ""}
-    <div class="pv-cols">
-      <div><h4><span class="st-sw" style="background:${C_REV}"></span> Obrat · ${kc(sumOf(r))}</h4>
-        ${r.length ? `<div class="ob-tw"><table class="res-table ob-table"><tbody>${r.map(i => `<tr><td>${yr(i)}${MONTHS[i.month - 1]}<div class="ob-note">${SVN[i.service]}${i.client ? " · " + esc(i.client) : ""}</div></td>
-          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.course || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "rev")}${x.search && !revOk(i) ? `<div class="ob-note">nezapočítává se (audit – zapni „včetně auditů“)</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádný obrat.</div>`}</div>
-      <div><h4><span class="st-sw" style="background:${C_COST}"></span> Náklady · ${kc(sumOf(c))}</h4>
-        ${c.length ? `<div class="ob-tw"><table class="res-table ob-table"><tbody>${c.map(i => `<tr><td>${yr(i)}${MONTHS[i.month - 1]}<div class="ob-note">${CTN[i.category]} · ${esc(i.doc_no || "")}</div></td>
-          <td>${esc(i.customer || "")}<div class="ob-note">${esc(i.action || "")}</div></td><td class="num">${kc2(i.amount)}</td><td>${sel(i, "cost")}${x.search && !costOk(i) ? `<div class="ob-note">nezapočítává se (zapni „všechny náklady“)</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Žádné náklady.</div>`}</div>
-    </div>`;
-  if (x.search) bindBulk(x);
-  document.querySelectorAll(".pv-sel").forEach(s => s.onchange = async () => {
+  const S = x.search;
+  const chk = (i, kind) => `<input type="checkbox" class="pv-pick" data-k="${kind}" data-id="${i.id}"${pick.has(key(kind, i.id)) ? " checked" : ""} title="spárovat">`;
+  const row = (i, kind) => {
+    const src = srcKey === key(kind, i.id) ? " pv-src" : "", ex = S && extra[kind].has(i.id) && !matchQ(i, kind, q.trim().toLocaleLowerCase("cs")) ? ` <span class="pv-tag add">přidáno ručně</span>` : "";
+    const info = kind === "rev" ? `${SVN[i.service]}${i.client ? " · " + esc(i.client) : ""}` : `${CTN[i.category]} · ${esc(i.doc_no || "")}`;
+    const warn = S && (kind === "rev" ? !revOk(i) : !costOk(i)) ? `<div class="ob-note">nezapočítává se – ${kind === "rev" ? "zapni „včetně auditů“" : "zapni „všechny náklady“"}</div>` : "";
+    return `<tr class="${src}">${S ? `<td class="pv-ck">${chk(i, kind)}</td>` : ""}<td>${yr(i)}${MONTHS[i.month - 1]}<div class="ob-note">${info}</div></td>
+      <td>${esc(i.customer || "")}${ex}<div class="ob-note">${esc((kind === "rev" ? i.course : i.action) || "")}</div></td><td class="num">${kc2(i.amount)}</td>
+      <td>${S ? stateTag(i, kind) : sel(i, kind)}${warn}</td></tr>`;
+  };
+  const col = (kind, list, label, color) => {
+    const n = list.filter(i => pick.has(key(kind, i.id))).length;
+    return `<div><h4><span class="st-sw" style="background:${color}"></span> ${label} · ${kc(sumOf(list))}
+        ${S && list.length ? `<span class="pv-all">vybráno ${n} z ${list.length} · <a href="#" data-all="${kind}">vše</a> / <a href="#" data-none="${kind}">nic</a></span>` : ""}</h4>
+      ${list.length ? `<div class="ob-tw"><table class="res-table ob-table"><tbody>${list.map(i => row(i, kind)).join("")}</tbody></table></div>` : `<div class="empty">${S ? (kind === "rev" ? "Žádná faktura neodpovídá – přidej ručně níže." : "Žádná výdejka neodpovídá – přidej ručně níže.") : kind === "rev" ? "Žádný obrat." : "Žádné náklady."}</div>`}
+      ${S ? `<div class="pv-add"><input type="search" class="pv-addq" data-k="${kind}" value="${esc(addQ[kind])}" placeholder="➕ Přidat ručně ${kind === "rev" ? "fakturu z obratu" : "výdejku z nákladů"} – hledej zákazníka, školení, číslo…"><div class="pv-addl" id="pvAdd-${kind}"></div></div>` : ""}</div>`;
+  };
+  if (S && !r.length && !c.length && !addQ.rev && !addQ.cost) {
+    el.innerHTML = `<div class="empty">Nic nenalezeno${year === "all" ? "" : ` v roce ${year} – zkus „všechny roky“`}.</div>`; return;
+  }
+  el.innerHTML = `
+    <h3 class="ob-h3">${S ? `Výsledky hledání „${esc(q.trim())}“ <small class="pv-kw">${year === "all" ? "všechny roky" : "rok " + year} · zaškrtni, co spárovat; co odškrtneš, do skupiny nepůjde</small>` : x.g ? esc(x.g.name) : "Nespárované položky"}${!S && x.g ? ` <small class="pv-kw">klíčová slova: ${esc(x.g.keywords)}</small>` : ""}</h3>
+    ${S ? bulkHtml(r, c) : ""}
+    <div class="pv-cols">${col("rev", r, "Obrat", C_REV)}${col("cost", c, "Náklady", C_COST)}</div>`;
+  if (S) {
+    bindBulk(r, c);
+    el.querySelectorAll(".pv-pick").forEach(b => b.onchange = () => { const k = key(b.dataset.k, b.dataset.id); b.checked ? pick.add(k) : pick.delete(k); detail(searchSet()); });
+    el.querySelectorAll("[data-all],[data-none]").forEach(a => a.onclick = e => {
+      e.preventDefault(); const kind = a.dataset.all || a.dataset.none, list = kind === "rev" ? r : c;
+      list.forEach(i => a.dataset.all ? pick.add(key(kind, i.id)) : pick.delete(key(kind, i.id))); detail(searchSet());
+    });
+    el.querySelectorAll(".pv-addq").forEach(inp => { inp.oninput = () => { addQ[inp.dataset.k] = inp.value; addList(inp.dataset.k, r, c); }; addList(inp.dataset.k, r, c); });
+  }
+  el.querySelectorAll(".pv-sel").forEach(s => s.onchange = async () => {
     const tbl = s.dataset.k === "rev" ? "rev_items" : "cost_items", arr = s.dataset.k === "rev" ? rev : cost;
     const v = s.value || null; s.disabled = true;
     const { error } = await supabase.from(tbl).update({ pair_group: v }).eq("id", s.dataset.id);
@@ -163,29 +212,44 @@ function detail(x) {
     arr.find(i => i.id === s.dataset.id).pair_group = v; draw();
   });
 }
+// seznam kandidátů k ručnímu přidání (z daného roku, které ještě nejsou ve výběru)
+function addList(kind, r, c) {
+  const box = document.getElementById("pvAdd-" + kind); if (!box) return;
+  const t = addQ[kind].trim().toLocaleLowerCase("cs");
+  if (!t) { box.innerHTML = ""; return; }
+  const shown = new Set((kind === "rev" ? r : c).map(i => i.id));
+  const all = (kind === "rev" ? rev : cost).filter(i => inYear(i) && !shown.has(i.id) && matchQ(i, kind, t)).sort((a, b) => b.year - a.year || a.month - b.month);
+  box.innerHTML = all.length ? all.slice(0, 15).map(i => `<button type="button" class="pv-cand" data-id="${i.id}">
+      <b>+</b> ${year === "all" ? i.year + " · " : ""}${MONTHS[i.month - 1]} · ${esc(i.customer || "")} <small>${esc((kind === "rev" ? i.course || SVN[i.service] : i.action || i.doc_no) || "")}</small> <span>${kc2(i.amount)} Kč</span> ${stateTag(i, kind)}</button>`).join("")
+      + (all.length > 15 ? `<div class="pv-help">… a dalších ${all.length - 15}, upřesni hledání.</div>` : "")
+    : `<div class="pv-help">Nic dalšího neodpovídá.</div>`;
+  box.querySelectorAll(".pv-cand").forEach(b => b.onclick = () => { extra[kind].add(b.dataset.id); pick.add(key(kind, b.dataset.id)); addQ[kind] = ""; detail(searchSet()); });
+}
 
-// hromadné spárování výsledků hledání
+// hromadné spárování vybraných položek
 const cap = t => t.charAt(0).toLocaleUpperCase("cs") + t.slice(1);
-function bulkHtml(x) {
-  const n = x.r.length + x.c.length, t = q.trim();
-  const sug = [...new Set([...x.r, ...x.c].map(i => i.customer).filter(Boolean))];
-  const name = sug.length === 1 ? sug[0] : cap(t);
+let bulkSel = "__new", bulkName = null;
+function bulkHtml(r, c) {
+  const pr = r.filter(i => pick.has(key("rev", i.id))), pc = c.filter(i => pick.has(key("cost", i.id))), t = q.trim();
+  const sug = [...new Set([...pr, ...pc].map(i => i.customer).filter(Boolean))];
+  const name = bulkName ?? (sug.length === 1 ? sug[0] : cap(t));
   return `<form class="pv-bulk" id="pvBulk">
-    <div class="pv-bulk-t">🔗 Spárovat všech ${n} nalezených položek (${x.r.length} obrat, ${x.c.length} náklady) do skupiny:</div>
+    <div class="pv-bulk-t">🔗 Spárovat ${pr.length + pc.length} vybraných položek (${pr.length} obrat · ${kc(sumOf(pr))}, ${pc.length} náklady · ${kc(sumOf(pc))}) do skupiny:</div>
     <div class="pv-bulk-r">
-      <select id="pvBG"><option value="__new">+ nová skupina</option>${groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
-      <input id="pvBN" value="${esc(name)}" placeholder="název nové skupiny">
-      <button type="submit" class="btn-save">Spárovat</button>
+      <select id="pvBG"><option value="__new">+ nová skupina</option>${groups.map(g => `<option value="${g.id}"${bulkSel === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
+      <input id="pvBN" value="${esc(name)}" placeholder="název nové skupiny"${bulkSel !== "__new" ? " hidden" : ""}>
+      <button type="submit" class="btn-save"${pr.length + pc.length ? "" : " disabled"}>Spárovat</button>
     </div>
-    <label class="pv-chk"><input type="checkbox" id="pvBK" checked> i nové položky se slovem „${esc(t)}“ zařazovat do této skupiny automaticky</label>
+    <label class="pv-chk"><input type="checkbox" id="pvBK"> i nové položky se slovem „${esc(t)}“ zařazovat do této skupiny automaticky</label>
     <div class="ob-msg" id="pvBMsg"></div>
-    <div class="pv-help">Jednotlivé položky můžeš i potom vyřadit nebo přeřadit v seznamu vpravo u položky.</div>
+    <div class="pv-help">Odškrtnuté položky do skupiny nepůjdou (pokud by tam patřily automaticky, označí se jako „nepárovat“).</div>
   </form>`;
 }
-function bindBulk(x) {
+function bindBulk(r, c) {
   const f = document.getElementById("pvBulk"); if (!f) return;
   const gs = document.getElementById("pvBG"), nm = document.getElementById("pvBN");
-  gs.onchange = () => { nm.hidden = gs.value !== "__new"; };
+  gs.onchange = () => { bulkSel = gs.value; nm.hidden = gs.value !== "__new"; };
+  nm.oninput = () => { bulkName = nm.value; };
   f.onsubmit = async e => {
     e.preventDefault();
     const msg = document.getElementById("pvBMsg"), t = q.trim(), addKw = document.getElementById("pvBK").checked;
@@ -194,22 +258,29 @@ function bindBulk(x) {
       let gid = gs.value;
       if (gid === "__new") {
         const name = nm.value.trim(); if (!name) throw new Error("zadej název nové skupiny");
-        const r = await supabase.from("pair_groups").insert({ name, keywords: addKw ? t : "", sort: Math.max(0, ...groups.map(g => g.sort || 0)) + 1 }).select().single();
-        if (r.error) throw r.error; groups.push(r.data); gid = r.data.id;
+        const res = await supabase.from("pair_groups").insert({ name, keywords: addKw ? t : "", sort: Math.max(0, ...groups.map(g => g.sort || 0)) + 1 }).select().single();
+        if (res.error) throw res.error; groups.push(res.data); gid = res.data.id;
       } else if (addKw) {
         const g = groups.find(g => g.id === gid);
         if (!kws(g).some(k => norm(k) === norm(t))) {
           const keywords = [g.keywords, t].filter(Boolean).join(", ");
-          const r = await supabase.from("pair_groups").update({ keywords }).eq("id", gid); if (r.error) throw r.error; g.keywords = keywords;
+          const res = await supabase.from("pair_groups").update({ keywords }).eq("id", gid); if (res.error) throw res.error; g.keywords = keywords;
         }
       }
-      for (const [tbl, arr, its] of [["rev_items", rev, x.r], ["cost_items", cost, x.c]]) {
-        if (!its.length) continue;
-        const ids = its.map(i => i.id);
-        const r = await supabase.from(tbl).update({ pair_group: gid }).in("id", ids); if (r.error) throw r.error;
-        arr.forEach(i => { if (ids.includes(i.id)) i.pair_group = gid; });
+      for (const [kind, tbl, arr, list] of [["rev", "rev_items", rev, r], ["cost", "cost_items", cost, c]]) {
+        const on = list.filter(i => pick.has(key(kind, i.id))).map(i => i.id);
+        if (on.length) {
+          const res = await supabase.from(tbl).update({ pair_group: gid }).in("id", on); if (res.error) throw res.error;
+          arr.forEach(i => { if (on.includes(i.id)) i.pair_group = gid; });
+        }
+        // odškrtnuté, které by do skupiny spadly automaticky → nepárovat
+        const off = list.filter(i => !pick.has(key(kind, i.id)) && groupOf(i, kind)?.id === gid).map(i => i.id);
+        if (off.length) {
+          const res = await supabase.from(tbl).update({ pair_group: "none" }).in("id", off); if (res.error) throw res.error;
+          arr.forEach(i => { if (off.includes(i.id)) i.pair_group = "none"; });
+        }
       }
-      q = ""; open = gid; draw();
+      q = ""; pickQ = null; srcKey = null; extra = { rev: new Set(), cost: new Set() }; bulkSel = "__new"; bulkName = null; open = gid; draw();
       document.getElementById("pvDetail").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { msg.textContent = "Spárování se nepovedlo: " + err.message; f.querySelector("button").disabled = false; }
   };

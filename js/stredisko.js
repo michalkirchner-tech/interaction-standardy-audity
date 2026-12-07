@@ -1,7 +1,7 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
 import { supabase } from "./supabase.js?v=20261121c";
-import { SERVICES } from "./obrat.js?v=20261207b";
-import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText } from "./naklady.js?v=20261207b";
+import { SERVICES } from "./obrat.js?v=20261207d";
+import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText } from "./naklady.js?v=20261207d";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MON = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];

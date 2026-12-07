@@ -1,7 +1,7 @@
 // Náklady střediska 104 – spotřeba materiálu podle výdejek (jen pro administrátora)
 import { supabase } from "./supabase.js?v=20261121c";
 import { printHtml, writeBook, XS } from "./obrat-out.js?v=20261204e";
-import { loadPairGroups, pairSelectHtml } from "./parovani.js?v=20261207c";
+import { loadPairGroups, pairSelectHtml, pairTag, openPairing } from "./parovani.js?v=20261207d";
 let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -103,13 +103,15 @@ function list() {
   const rows = filtered();
   document.getElementById("nkList").innerHTML = rows.length ? `
     <div class="ob-sum">${rows.length} výdejek · celkem <b>${kc2(sumOf(rows))} Kč</b></div>
-    <div class="ob-tw"><table class="res-table ob-table"><thead><tr><th>Měsíc</th><th>Skupina</th><th>Zákazník / popis</th><th>Název akce</th><th>Výdejka</th><th class="num">Částka (Kč)</th><th></th></tr></thead><tbody>
+    <div class="ob-tw"><table class="res-table ob-table"><thead><tr><th>Měsíc</th><th>Skupina</th><th>Zákazník / popis</th><th>Název akce</th><th>Výdejka</th><th class="num">Částka (Kč)</th><th>Párování</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr${i.id === editId ? ' class="ob-edit"' : ""}><td>${MONTHS[i.month - 1]}</td>
       <td><span class="ob-dot" style="background:${CV[i.category].color}"></span>${CV[i.category].name}</td>
       <td>${esc(i.customer || "")}${i.note ? `<div class="ob-note">${esc(i.note)}</div>` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td>
       <td class="num">${kc2(i.amount)}</td>
+      <td class="pv-cell">${pgroups.length ? (pairTag(i, "cost", pgroups) || `<button type="button" class="pv-pairbtn" data-pair="${i.id}" title="Spárovat s ${"obratem"}">🔗 spárovat</button>`) : ""}</td>
       <td class="ob-act"><button type="button" class="btn-logout" data-ed="${i.id}" title="Upravit">✎</button><button type="button" class="btn-del" data-dl="${i.id}" title="Smazat">✕</button></td></tr>`).join("")}
     </tbody></table></div>` : `<div class="empty">Žádná výdejka neodpovídá filtru.</div>`;
+  document.querySelectorAll("#nkList [data-pair]").forEach(b => b.onclick = () => openPairing(items.find(x => x.id === b.dataset.pair), "cost"));
   document.querySelectorAll("#nkList [data-ed]").forEach(b => b.onclick = () => { editId = b.dataset.ed; form(); });
   document.querySelectorAll("#nkList [data-dl]").forEach(b => b.onclick = async () => {
     const i = items.find(x => x.id === b.dataset.dl);
