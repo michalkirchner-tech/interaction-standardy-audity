@@ -49,7 +49,8 @@ function draw() {
   const max = Math.max(1, ...rm, ...cm);
   const hasMonthly = rm.some(v => v) || cm.some(v => v);
   box.innerHTML = `
-    <div class="ob-top"><label>Rok <select id="stYear">${yl.map(y => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label></div>
+    <div class="ob-top"><label>Rok <select id="stYear">${yl.map(y => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
+      <a class="btn-save ob-addbtn st-pairbtn" href="#parovani">🔗 Párování obrat × náklady</a></div>
 
     <h3 class="st-h"><span class="st-sw" style="background:${C_REV}"></span>Obrat ${year}</h3>
     <div class="ob-hero">

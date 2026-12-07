@@ -851,3 +851,23 @@ body.gal-open { overflow: hidden; }
 .st-pig:hover .st-tail{animation-duration:.3s}
 @keyframes stHop{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.02,.98)}60%{transform:translateY(0) scale(1.05,.94)}}
 @media (prefers-reduced-motion:reduce){.st-float,.st-shadow,.st-tail,.st-ear,.st-eye{animation:none!important}}
+
+/* Párování */
+.st-pairbtn{text-decoration:none;display:inline-flex;align-items:center}
+.pv-chk{font-weight:400!important;font-size:.9rem}
+.pv-hero{grid-template-columns:1fr 1fr 1fr}
+.pv-leg{margin:14px 0 8px;align-items:center}.pv-hint{margin-left:auto;color:#777;font-size:.85rem}
+.pv-table td small{display:block;color:#888;font-size:.75rem}
+.pv-row{cursor:pointer}.pv-row:hover td,.pv-row:focus td{background:#f6f8fc}.pv-row.pv-open td{background:#eef3fb}
+.pv-un td{color:#666;font-style:italic}
+.pv-bars{display:flex;flex-direction:column;gap:2px;margin-top:5px;max-width:260px}
+.pv-bars i{display:block;height:5px;border-radius:0 4px 4px 0}
+.pv-empty{margin:6px 2px}
+.pv-kw{font:400 .8rem "Open Sans",sans-serif;color:#777;margin-left:8px}
+.pv-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pv-cols h4{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.pv-sel{font:inherit;font-size:.8rem;padding:3px 4px;border:1px solid var(--ia-light);border-radius:6px;max-width:170px}
+.pv-help{font-size:.85rem;color:#555;margin:0 0 10px}
+.pv-grow{display:grid;grid-template-columns:200px 1fr auto;gap:8px;margin-bottom:6px}
+.pv-grow input{font:inherit;padding:7px 9px;border:1px solid var(--ia-light);border-radius:8px}
+@media (max-width:900px){.pv-cols{grid-template-columns:1fr}.pv-hero{grid-template-columns:1fr}.pv-grow{grid-template-columns:1fr auto}.pv-grow .pv-gk{grid-column:1}}

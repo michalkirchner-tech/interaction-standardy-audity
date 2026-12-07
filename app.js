@@ -10,7 +10,8 @@ import { renderMultibrand } from "./js/multibrand.js?v=20261121c";
 import { renderKpi } from "./js/kpi.js?v=20261121c";
 import { renderObrat } from "./js/obrat.js?v=20261204e";
 import { renderNaklady } from "./js/naklady.js?v=20261204f";
-import { renderStredisko } from "./js/stredisko.js?v=20261204g";
+import { renderStredisko } from "./js/stredisko.js?v=20261207a";
+import { renderParovani } from "./js/parovani.js?v=20261207a";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
 import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261121c";
 
@@ -330,6 +331,7 @@ function route() {
   else if (id === "obrat" && profile.role === "admin") renderObrat(app);
   else if (id === "stredisko" && profile.role === "admin") renderStredisko(app);
   else if (id === "naklady" && profile.role === "admin") renderNaklady(app);
+  else if (id === "parovani" && profile.role === "admin") renderParovani(app);
   else if (id === "vysledky") renderResultsHome();
   else if (id === "multibrand") renderMultibrand(app);
   else if (id === "skoleni") renderTrainingHome(app, attachTilt, profile);
