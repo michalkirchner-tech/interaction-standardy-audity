@@ -85,6 +85,22 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert.t-lak .illu img{opacity:1}
 .cert .illu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(rgba(255,255,255,0),#fff)}
 .cert .title{position:absolute;left:96px;right:56px;top:505px}
+/* vzhled A – siluety nářadí místo obrázku */
+.cert.look-a .illu{left:66px;right:30px;top:150px;height:330px;justify-content:center;align-items:flex-end}
+.cert.look-a .illu img{width:auto;height:auto;max-width:100%;max-height:330px;opacity:1}
+.cert.look-a .illu::after{display:none}
+/* vzhled B – celý certifikát v designu trika */
+.cert.look-b .band{display:none}
+.cert.look-b .bgp{position:absolute;left:44px;right:44px;top:44px;bottom:44px;background-position:center;background-size:100% 100%;background-repeat:no-repeat;opacity:.14}
+.cert.look-b .frm{position:absolute;left:24px;right:24px;top:24px;bottom:24px;border:4px solid #1e1e1e;border-radius:28px}
+.cert.look-b .hash{position:absolute;right:56px;bottom:9px;background:#fff;padding:0 12px;font:800 19px Poppins,sans-serif;letter-spacing:.02em;color:#1e1e1e;line-height:30px}
+.cert.look-b .head{left:60px;right:60px;top:52px}
+.cert.look-b .title{left:72px;right:72px;top:350px!important}
+.cert.look-b .body{left:72px;right:72px;top:442px!important}
+.cert.look-b .foot{left:72px;right:72px;bottom:112px}
+.cert.look-b .partners{left:72px;right:72px;bottom:44px}
+.cert.look-b .title .k{font-size:64px}
+.cert.look-b .topics{background:transparent;padding-left:0;padding-right:0}
 .cert .title .k{font:800 56px/1 Poppins,sans-serif;letter-spacing:.16em;color:var(--ink)}
 .cert .title .bar{width:86px;height:6px;background:var(--red);border-radius:3px;margin:16px 0 0}
 .cert .body{position:absolute;left:96px;right:56px;top:601px}
@@ -131,6 +147,14 @@ h1,h2,h3{font-family:Poppins,sans-serif}
       <button type="button" data-t="kar">Karosář</button>
       <button type="button" data-t="lak">Lakýrník</button>
       <button type="button" data-t="none">Bez ilustrace</button>
+    </div>
+    <div id="lookBox">
+      <h3>Vzhled</h3>
+      <div class="seg seg3" id="look">
+        <button type="button" data-l="orig" title="Kreslený karosář / lakýrník">Původní obrázek</button>
+        <button type="button" data-l="a" title="Siluety nářadí z grafiky na trika místo obrázku">A – motivy</button>
+        <button type="button" data-l="b" title="Celý certifikát v designu trika – motivy na pozadí, rámeček, hashtag">B – celý design</button>
+      </div>
     </div>
 
     <h3>Účastníci <button type="button" class="mini" id="bulkBtn">vložit seznam jmen</button></h3>
@@ -225,6 +249,8 @@ let page = 0;
 const $ = id => document.getElementById(id);
 function drawForm() {
   document.querySelectorAll("#tpl button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tpl));
+  $("lookBox").hidden = S.tpl === "none";
+  document.querySelectorAll("#look button").forEach(b => b.classList.toggle("on", b.dataset.l === (S.look || "orig")));
   $("people").innerHTML = S.people.map((p, i) => `<div class="row">
       <select data-pg="${i}"><option value="m"${p.g === "m" ? " selected" : ""}>pan</option><option value="f"${p.g === "f" ? " selected" : ""}>paní</option></select>
       <input data-pn="${i}" value="${esc(p.n)}" placeholder="Jméno a příjmení">
@@ -262,8 +288,9 @@ document.getElementById("panel").addEventListener("click", e => {
     if (d.t === S.tpl) return;
     const T = TEMPLATES[d.t], keep = S.people;
     if (!confirm("Přepnout šablonu? Název školení, doplňující text, témata a loga se nahradí výchozími pro tuto šablonu. Účastníci zůstanou.")) return;
-    S = { ...newState(d.t), people: keep, dFrom: S.dFrom, dTo: S.dTo, dIssue: S.dIssue, place: S.place, signName: S.signName, signRole: S.signRole, signImg: S.signImg };
+    S = { ...newState(d.t), people: keep, dFrom: S.dFrom, dTo: S.dTo, dIssue: S.dIssue, place: S.place, signName: S.signName, signRole: S.signRole, signImg: S.signImg, look: S.look };
   }
+  else if (d.l) S.look = d.l;
   else if (d.pdel != null) { S.people.splice(+d.pdel, 1); if (!S.people.length) S.people.push({ g: "m", n: "" }); }
   else if (d.tdel != null) S.topics.splice(+d.tdel, 1);
   else if (d.tup != null && +d.tup > 0) { const i = +d.tup; [S.topics[i-1], S.topics[i]] = [S.topics[i], S.topics[i-1]]; }
@@ -294,13 +321,16 @@ function certHtml(p) {
   const issue = S.dIssue || S.dTo || S.dFrom || today();
   const course = (S.course || "").trim();
   const lowerCourse = /^školení\s/i.test(course);
-  return `<div class="cert t-${S.tpl}">
+  const look = S.tpl === "none" ? "orig" : (S.look || "orig"), who = S.tpl === "kar" ? "karosar" : "lakyrnik";
+  const illu = look === "a" ? `${A}motivy-${who}.png` : look === "b" ? "" : T.illu;
+  return `<div class="cert t-${S.tpl} look-${look}">
+    ${look === "b" ? `<div class="bgp" style="background-image:url(${A}vzor-${who}.png)"></div>` : ""}
     <div class="band"><div class="bandtxt">INTERACTION · ŠKOLICÍ STŘEDISKO</div></div>
     <div class="head">
       ${MARK.replace("<svg ", '<svg class="mark" ')}
       ${sh ? `<div class="sh"><img src="${sh.src}" alt="${esc(sh.name)}"></div>` : ""}
     </div>
-    ${T.illu ? `<div class="illu"><img src="${T.illu}" alt=""></div>` : ""}
+    ${illu ? `<div class="illu"><img src="${illu}" alt=""></div>` : ""}
     <div class="title" style="${T.illu ? "" : "top:200px"}"><div class="k">CERTIFIKÁT</div><div class="bar"></div></div>
     <div class="body" style="${T.illu ? "" : "top:300px"}">
       <div class="lead">Tímto potvrzujeme, že ${f ? "paní" : "pan"}</div>
@@ -315,6 +345,7 @@ function certHtml(p) {
     <div class="partners"><span class="lbl">${rest.length ? "Partneři školení" : "Partner školení"}</span>
       <div class="pia">${MARK}<div><b>INTERACTION</b><small>ŠKOLICÍ STŘEDISKO</small></div></div>
       <div class="pl" style="grid-template-columns:repeat(${cols},1fr)">${rest.map(x => `<span style="height:${lh}px"><img src="${x.src}" alt="${esc(x.name)}"></span>`).join("")}</div></div>
+    ${look === "b" ? `<div class="frm"></div><div class="hash">#${S.tpl === "kar" ? "KAROSÁŘ" : "LAKÝRNÍK"}</div>` : ""}
   </div>`;
 }
 function drawCert() {
