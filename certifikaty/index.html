@@ -114,6 +114,9 @@ h1,h2,h3{font-family:Poppins,sans-serif}
 .cert .topics li{position:relative;padding:3px 0 3px 20px;font-size:13.5px;line-height:1.35;break-inside:avoid;color:var(--ink2)}
 .cert .topics li::before{content:"";position:absolute;left:2px;top:9px;width:9px;height:9px;border-radius:2px;background:var(--red)}
 .cert .topics.one ul{columns:1}
+.cert .topics.dense{max-width:none;padding-top:12px;padding-bottom:10px}.cert .topics.dense li{font-size:12.5px;padding:2px 0 2px 18px}.cert .topics.dense li::before{top:7px;width:8px;height:8px}
+.cert .topics.dense2{max-width:none;padding-top:10px;padding-bottom:8px}.cert .topics.dense2 li{font-size:11.5px;line-height:1.25;padding:1px 0 1px 16px}.cert .topics.dense2 li::before{top:6px;width:7px;height:7px}
+.cert .topics.dense3{max-width:none;padding-top:10px;padding-bottom:8px}.cert .topics.dense3 ul{columns:3;column-gap:18px}.cert .topics.dense3 li{font-size:11px;line-height:1.25;padding:1px 0 1px 15px}.cert .topics.dense3 li::before{top:5px;width:7px;height:7px}
 .cert .foot{position:absolute;left:96px;right:56px;bottom:86px;display:flex;justify-content:space-between;align-items:flex-end}
 .cert .sign{min-width:230px}
 .cert .sign .img{height:56px;display:flex;align-items:flex-end}
@@ -167,6 +170,8 @@ h1,h2,h3{font-family:Poppins,sans-serif}
     </div>
 
     <h3>Školení</h3>
+    <label class="f"><span>Kurz z programu IA Akademie</span><select id="coursePick"></select></label>
+    <div class="hint" style="margin:-4px 0 10px">Výběrem kurzu se doplní název a obsah školení (témata). Obojí můžeš dál upravit, nebo nech „vlastní“ a napiš si vše sám.</div>
     <label class="f"><span>Název školení</span><input id="course"></label>
     <label class="f"><span>Doplňující text (za názvem školení)</span><textarea id="extra" rows="2"></textarea></label>
     <div class="two">
@@ -227,6 +232,43 @@ const TEMPLATES = {
     topics: ["Rychlé materiály – Speed TEC","UV technologie Roberlo","Aku systém leštění","Leštění Cars System"], partners: ["axalta","spies","perma"] },
   none: { illu: "", course: "", extra: "", topics: [], partners: [] },
 };
+const COURSES = [
+  {"id": "T-1", "name": "Příprava podkladu", "topics": ["Tovární lakování (OEM)", "Složení vrstvy", "Druhy a vlastnosti podkladových materiálů", "Broušení (nářadí, brusivo, postupy)", "Tmelení", "Základování", "Aplikace plniče", "IR sušení (Infra Red)", "Maskování vozidel"]},
+  {"id": "T-2", "name": "Aplikační dovednosti", "topics": ["Seznámení s tématikou podkladových a vrchních laků (druhy, kvalita, VOC, OEM lakování)", "Obsluha zařízení lakovny (lakovací box, IR zářiče, myčky pistolí, aj.)", "Aplikace podkladových laků", "Aplikace vrchních laků", "Technologický postup rozstřiku do sousedních dílů"]},
+  {"id": "T-3", "name": "Finální povrchová úprava", "topics": ["Finální úprava povrchu", "Postup odstranění prachových částic", "Postup odstraňování vad laku", "Leštění", "Renovace laků", "Renovace/leštění světlometů"]},
+  {"id": "T-4", "name": "Bodové úpravy (SMART REPAIR)", "topics": ["Definice opravy malého rozsahu", "Vybavení a technologie", "Technologické postupy", "Finální oprava povrchu leštěním", "UV technologie", "IR sušení"]},
+  {"id": "T-5", "name": "Koloristika – domíchávání", "topics": ["Barevné odstíny a jejich složení", "Barevné spektrum, kolorimetrie", "Charakteristika jednotlivých komponentů", "Vliv techniky nanášení na výsledný odstín", "Ruční tónování odstínů"]},
+  {"id": "T-6", "name": "Koloristika – color management", "topics": ["Vyhledávání odstínů", "Vliv techniky nanášení na výsledný odstín", "Použití spektrofotometru v praxi", "Přizpůsobení odstínu v programu PHOENIX", "Zkušební vzorek na testovací kartu", "Správné vyhodnocení barevných odchylek"]},
+  {"id": "T-7", "name": "Lakování užitkových vozidel", "topics": ["Lakovací systémy užitkových vozidel", "Přehled Spies Hecker materiálů", "Různé druhy povrchů (struktura, mat)", "Lakování velkých ploch", "Vícebarevné lakování (pruhy, loga atd.)"]},
+  {"id": "T-8", "name": "Pneumatické stříkací pistole", "topics": ["Seznámení s aktuálně používanými druhy stříkacích pistolí", "Správné seřízení/nastavení stříkacích pistolí", "Čištění", "Údržba", "Základní servis"]},
+  {"id": "T-9", "name": "Problematika výroby a rozvodů stlačeného vzduchu", "topics": ["Seznámení s používanými druhy kompresorů", "Rozvody stlačeného vzduchu", "Filtrace, čištění", "Údržba", "Pneumatické nářadí"]},
+  {"id": "T-10", "name": "Osobní ochranné pomůcky, bezpečnost práce na lakovně", "topics": ["Přehled vhodných ochranných pomůcek", "Doporučené použití OOP", "Údržba, čištění ochranných pomůcek", "Bezpečnost práce na lakovně", "Výklad piktogramů"]},
+  {"id": "T-11", "name": "Lepení plastů", "topics": ["Přehled vhodných materiálů k lepení", "Technologický postup lepení prasklin", "Náhrada chybějících plastových částí"]},
+  {"id": "T-12", "name": "Průmyslové lakování", "topics": ["Správné určení podkladového materiálu", "Rozdělení materiálu podle tříd", "Technologické postupy lakování", "Práce s materiály v návaznosti na požadavek finálního vzhledu (struktura, stupeň matu)"]},
+  {"id": "T-13", "name": "Opravy hliníkových částí karoserie", "topics": ["Správné určení podkladového materiálu", "Doporučené vybavení", "Doporučené materiály", "Technologické postupy lakování"]},
+  {"id": "T-14", "name": "Opravy litých kol", "topics": ["Technologické postupy oprav", "Přehled možných oprav dle typu poškození", "Přehled neopravitelných poškození", "Vhod.né materiály pro opravy"]},
+  {"id": "T-15", "name": "Úprava a lakování karbonových dílů", "topics": ["Technologické postupy zpracování karbonových dílů", "Výběr vhodných materiálů pro opravu"]},
+  {"id": "T-16", "name": "Specialista oprav po nehodách – příprava podkladu", "topics": ["Bezpečnost práce a ochrana zdraví", "Piktogramy a technické informace", "Sériové lakování OEM", "Opravárenské lakování", "Předání vozidla z klempírny do lakovny práce", "Standardní vybavení lakovny", "Zakrývání vozu a maskovací prostředky", "Druhy a vlastnosti podkladových materiálů", "Technologické postupy přípravy před lakováním", "Způsoby sušení podkladových materiálů", "Postup k dosažení správného podkladu"]},
+  {"id": "T-17", "name": "Specialista oprav po nehodách – efektivní lakování", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Druhy lakování", "Aplikace plniče mokrá na mokrou", "Technologie rozstřiku do sousedních dílů", "Lakování interiérových částí vozidla", "Vícevrstvé lakování", "Lakování plastů", "Vady laku", "Finální dokončovací práce", "Technické vybavení a jeho údržba – filtrace vzduchu", "Technické vybavení a jeho údržba – stříkací pistole"]},
+  {"id": "T-18", "name": "Specialista oprav po nehodách – koloristika I.", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Správná identifikace barevného odstínu", "Test barvocitu", "Program pro vyhledávání receptur a míchání odstínů", "Vnímání barev", "Práce s digitálním koloristickým nástrojem", "Základy domíchávání", "Optické klamy"]},
+  {"id": "T-19", "name": "Specialista oprav po nehodách – koloristika II.", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Vnímání barev", "Druhy a význam komponentů", "Využití digitálních koloristických nástrojů", "Nuancování UNI odstínů", "Nuancování metalických odstínů", "Nuancování perleťových odstínů"]},
+  {"id": "T-20", "name": "Specialista oprav po nehodách – Micro Repair", "topics": ["Definice opravy malého rozsahu", "Vybavení a technologie", "Technologické postupy", "Finální oprava povrchu leštěním", "UV technologie", "IR sušení"]},
+  {"id": "T-21", "name": "Matné lakování", "topics": ["Produkty", "Vybavení a technologie", "Aplikace průhledných laků s matným efektem", "Identifikace správného stupně matu", "Údržba povrchů s matným efektem", "Rizika, omezení, úskalí"]},
+  {"id": "K-1", "name": "Přímé zasklívání automobilových oken", "topics": ["Bezpečnost práce a ochranné pomůcky", "Než vyřízneme okno", "Přípravné práce", "Výběr lepidla", "Vyříznutí okna – metody", "Příprava ploch pro lepení", "Usazení okna do karoserie", "Závěrečné práce"]},
+  {"id": "K-2", "name": "Svařování, spotování, broušení", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Svářečky pro karosárny a jejich použití", "Druhy brusiva a jejich použití", "Odvrtání bodových svárů", "Sváření MIG/MAG, bodové, spot", "Frézování, řezání a techniky zabrušování svárů"]},
+  {"id": "K-3", "name": "Dokončovací práce po karosářské opravě", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Broušení sváru a příprava pro dokončovací práce", "Význam použití cínování a základování povrchů", "Maskování", "Odmaštění a druhy aplikace", "Studené (chemické) cínování", "Sušení na vzduchu, infrazářičem a ThermoFlex", "Broušení", "Aplikace antikorozní ochrany – praktická část"]},
+  {"id": "K-4", "name": "Lepení, těsnění", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Příprava podkladů", "Druhy materiálů a jejich použití", "Lepení", "Aplikační pistole", "Techniky nanášení", "Aplikační dovednosti"]},
+  {"id": "K-5", "name": "Karosárna – nové trendy", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Trendy karosářských oprav", "Nové druhy spojování", "Základní vybavení karosáren", "Nové trendy", "Představení novinek vybavení", "Představení novinek produktů"]},
+  {"id": "K-6", "name": "Dodržování technologických postupů", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Řešení aktuálních požadavků dle individuální potřeby karosárny", "Doporučení vhodného vybavení", "Zaškolení na stávající vybavení a jeho správné využívání v praxi", "Kontrola procesů oprav a nastavení správných technologických postupů oprav vyžadovaných výrobcem vozidla"]},
+  {"id": "K-7", "name": "PDR opravy bez poškození laku", "topics": ["Bezpečnost práce, osobní ochranné pomůcky", "Řešení aktuálních požadavků dle individuální potřeby karosárny", "Doporučení vhodného vybavení", "Rovnání karoserie metodou PDR", "Alternativy pro rovnání bez poškození antikorozní ochrany"]},
+  {"id": "K-8", "name": "Základy TIG svařování", "topics": ["Oblast použití metody TIG při opravách", "Základní postup při svařování", "Bezpečnost práce", "Svařování oceli", "Svařování nerez oceli", "Svařování hliníku", "Představení zařízení a jejich rozdíly"]},
+  {"id": "M-1", "name": "Školení pro přejímací techniky", "topics": ["OEM (tovární) lakování", "Barevné odchylky/koloristika", "Technologické postupy oprav", "Lakování plastů", "Rozstřiky", "Vady laku", "Příjem vozidla do opravy", "Kalkulace zakázek", "Pracovní pozice a normy"]},
+  {"id": "M-2", "name": "Efektivní vedení lakovny", "topics": ["Současná situace na trhu", "Současné trendy v OEM lakování", "VOC legislativa", "Trendy v lakování", "Finanční řízení zakázek", "Kalkulační programy", "Nástroje programu PHOENIX", "Skladové hospodářství", "Marketing v autolakovně"]},
+  {"id": "M-3", "name": "Školení likvidátorů pojišťoven", "topics": ["Základní pojmy v lakování vozidel", "Technologické postupy oprav karoserie", "Technologie rozstřiku do sousedních dílů", "Lakování plastů", "Koloristika – pod odstíny, OEM lakování", "Kalkulační programy", "Jedno – dvou a třívrstvé lakování", "Finální dokončovací práce", "Kontrolní měřicí přístroje"]},
+  {"id": "M-4", "name": "Kalkulace škod vozidel", "topics": ["Přehled dostupných programů pro kalkulaci škod vozidel", "Základy ovládání programu", "Materiálové a časové jednotky", "Podpůrné kódy", "Grafické rozhraní", "Výpočet škody na vozidle", "Cvičné výpočty škod", "Fakturace"]},
+  {"id": "M-5", "name": "Posuzování stavu vozidel", "topics": ["Spasování dílů (spáry, mezery)", "Omačkání šroubů u demontovatelných dílů", "Okna (číslování)", "Výmazy (těsnění karoserie)", "Sváry", "Viditelné vnější poškození (deformace)", "Viditelné vnější poškození (škrábance)", "Ochranné folie, modelové označení apod.", "Tloušťka laku", "Odstín", "Zastříkané (znečištěné) části karoserie", "Stopy pod předchozím zakrýváním povrchu karoserie", "Viditelné přechody (hrany)", "Struktura laku", "Vady laku (nečistoty, krátery, podpovrchové škrábance)"]}
+];
+const GROUPS = [["T", "T – technická školení (lakýrník, přípravář)"], ["K", "K – karosářská školení"], ["M", "M – manažerská školení"]];
 const MARK = '<svg viewBox="0 0 94 92"><rect width="94" height="92" rx="4" fill="#E21F25"/><rect x="9" y="10" width="77" height="16" fill="#fff"/><path d="M9 84V44a13 13 0 0 1 13-13h51a13 13 0 0 1 13 13v40z" fill="#fff"/><rect x="24" y="46" width="46" height="10" fill="#E21F25"/><rect x="24" y="72" width="46" height="12" fill="#E21F25"/></svg>';
 const today = () => new Date().toISOString().slice(0,10);
 const czDate = iso => { if (!iso) return ""; const [y,m,d] = iso.split("-"); return `${+d}. ${+m}. ${y}`; };
@@ -260,6 +302,7 @@ function drawForm() {
       <button type="button" class="ic" data-tup="${i}" title="Posunout nahoru">↑</button>
       <button type="button" class="ic" data-tdn="${i}" title="Posunout dolů">↓</button>
       <button type="button" class="ic" data-tdel="${i}" title="Odebrat">×</button></div>`).join("");
+  $("coursePick").innerHTML = `<option value="">— vlastní název a obsah —</option>` + GROUPS.map(([g, lbl]) => `<optgroup label="${lbl}">${COURSES.filter(c => c.id[0] === g).map(c => `<option value="${c.id}"${S.courseId === c.id ? " selected" : ""}>${c.id} ${esc(c.name)}</option>`).join("")}</optgroup>`).join("");
   for (const k of ["course","extra","dFrom","dTo","place","dIssue","signName","signRole"]) $(k).value = S[k] || "";
   $("signImg").checked = !!S.signImg;
   const box = p => `<label><input type="checkbox" data-pp="${p.id}"${S.partners.includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`;
@@ -270,13 +313,22 @@ function update() { save(); drawCert(); }
 
 document.getElementById("panel").addEventListener("input", e => {
   const t = e.target, d = t.dataset;
+  if (t.id === "coursePick") return;
   if (d.pn != null) S.people[+d.pn].n = t.value;
-  else if (d.tt != null) S.topics[+d.tt] = t.value;
+  else if (d.tt != null) { S.topics[+d.tt] = t.value; S.topicsEdited = true; }
+  else if (t.id === "course") { S.course = t.value; const c = COURSES.find(c => c.id === S.courseId); if (c && c.name !== t.value) { S.courseId = ""; $("coursePick").value = ""; } }
   else if (t.id && t.id in S && t.type !== "checkbox") S[t.id] = t.value;
   update();
 });
 document.getElementById("panel").addEventListener("change", e => {
   const t = e.target, d = t.dataset;
+  if (t.id === "coursePick") {
+    const c = COURSES.find(c => c.id === t.value);
+    if (!c) { S.courseId = ""; update(); return; }
+    if (S.topicsEdited && S.topics.some(x => x.trim()) && !confirm(`Nahradit název a témata obsahem kurzu ${c.id} ${c.name}?\n\nTvoje ručně upravená témata se přepíšou.`)) { t.value = S.courseId || ""; return; }
+    S.courseId = c.id; S.course = c.name; S.topics = c.topics.slice(); S.topicsEdited = false;
+    drawForm(); update(); return;
+  }
   if (d.pg != null) S.people[+d.pg].g = t.value;
   else if (d.pp) S.partners = ALL_LOGOS.map(p => p.id).filter(id => id === d.pp ? t.checked : S.partners.includes(id));
   else if (t.id === "signImg") S.signImg = t.checked;
@@ -288,15 +340,15 @@ document.getElementById("panel").addEventListener("click", e => {
     if (d.t === S.tpl) return;
     const T = TEMPLATES[d.t], keep = S.people;
     if (!confirm("Přepnout šablonu? Název školení, doplňující text, témata a loga se nahradí výchozími pro tuto šablonu. Účastníci zůstanou.")) return;
-    S = { ...newState(d.t), people: keep, dFrom: S.dFrom, dTo: S.dTo, dIssue: S.dIssue, place: S.place, signName: S.signName, signRole: S.signRole, signImg: S.signImg, look: S.look };
+    S = { ...newState(d.t), people: keep, dFrom: S.dFrom, dTo: S.dTo, dIssue: S.dIssue, place: S.place, signName: S.signName, signRole: S.signRole, signImg: S.signImg, look: S.look, courseId: "", topicsEdited: false };
   }
   else if (d.l) S.look = d.l;
   else if (d.pdel != null) { S.people.splice(+d.pdel, 1); if (!S.people.length) S.people.push({ g: "m", n: "" }); }
-  else if (d.tdel != null) S.topics.splice(+d.tdel, 1);
+  else if (d.tdel != null) { S.topics.splice(+d.tdel, 1); S.topicsEdited = true; }
   else if (d.tup != null && +d.tup > 0) { const i = +d.tup; [S.topics[i-1], S.topics[i]] = [S.topics[i], S.topics[i-1]]; }
   else if (d.tdn != null && +d.tdn < S.topics.length - 1) { const i = +d.tdn; [S.topics[i+1], S.topics[i]] = [S.topics[i], S.topics[i+1]]; }
   else if (b.id === "addPerson") { S.people.push({ g: "m", n: "" }); page = S.people.length - 1; drawForm(); update(); $("people").querySelector(`[data-pn="${page}"]`).focus(); return; }
-  else if (b.id === "addTopic") { S.topics.push(""); drawForm(); update(); $("topics").querySelector(`[data-tt="${S.topics.length - 1}"]`).focus(); return; }
+  else if (b.id === "addTopic") { S.topics.push(""); S.topicsEdited = true; drawForm(); update(); $("topics").querySelector(`[data-tt="${S.topics.length - 1}"]`).focus(); return; }
   else if (b.id === "bulkBtn") { $("bulkBox").hidden = !$("bulkBox").hidden; return; }
   else if (b.id === "bulkAdd") {
     const lines = $("bulkTxt").value.split(/\n/).map(s => s.trim()).filter(Boolean);
@@ -348,12 +400,20 @@ function certHtml(p) {
     ${look === "b" ? `<div class="frm"></div><div class="hash">#${S.tpl === "kar" ? "KAROSÁŘ" : "LAKÝRNÍK"}</div>` : ""}
   </div>`;
 }
+// když se dlouhý seznam témat nevejde nad podpis, postupně zmenší písmo / přidá třetí sloupec
+function fitTopics(cert) {
+  const tp = cert && cert.querySelector(".topics"), ft = cert && cert.querySelector(".foot");
+  if (!tp || !ft) return;
+  const ok = () => tp.getBoundingClientRect().bottom <= ft.getBoundingClientRect().top - 10 * (cert.getBoundingClientRect().height / 1123);
+  for (const c of ["", "dense", "dense2", "dense3"]) { tp.classList.remove("dense", "dense2", "dense3"); if (c) tp.classList.add(c); if (ok()) return; }
+}
 function drawCert() {
   const list = S.people;
   if (page >= list.length) page = list.length - 1;
   $("certHost").innerHTML = certHtml(list[page]);
   $("pgInfo").textContent = `Certifikát ${page + 1} z ${list.length}`;
   $("prev").disabled = page === 0; $("next").disabled = page >= list.length - 1;
+  fitTopics($("certHost").firstElementChild);
   fit();
 }
 function fit() {
@@ -381,6 +441,7 @@ $("pdfBtn").onclick = async () => {
     for (let i = 0; i < people.length; i++) {
       btn.textContent = `Vytvářím ${i + 1}/${people.length}…`;
       host.innerHTML = certHtml(people[i]);
+      fitTopics(host.firstElementChild);
       await Promise.all([...host.querySelectorAll("img")].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
       const canvas = await html2canvas(host.firstElementChild, { scale: 2.5, backgroundColor: "#ffffff", useCORS: true, logging: false });
       if (i) pdf.addPage();
