@@ -1,6 +1,6 @@
 // Náhled kompletní výsledkové listiny auditu (jen ke čtení) + export do PDF (tisk prohlížeče)
-import { supabase } from "./supabase.js?v=20261209a";
-import { formDefs, prepareImport, arvalBreakdown, mitsubishiEval, mitsubishiRecertEval, stOf, czDate, esc } from "./results.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
+import { formDefs, prepareImport, arvalBreakdown, mitsubishiEval, mitsubishiRecertEval, stOf, czDate, esc } from "./results.js?v=20261209b";
 
 const BRAND_NAME = { arval: "Arval", stellantis: "Stellantis", mitsubishi: "Mitsubishi" };
 const OK = '<span class="pv-ok" title="Splněno">✓</span>', NOK = '<span class="pv-nok" title="Nesplněno">✗</span>';
@@ -107,7 +107,7 @@ export async function shareFormPdf(brand, state, btn) {
 // ---------- PDF stejné jako tisk („Exportovat do PDF“) ----------
 // Stránka se zkopíruje do skrytého rámu široké jako tisková plocha A4, použijí se její tiskové styly (@media print),
 // vyfotí se a rozdělí na strany A4 tak, aby se nepřetrhly řádky a karty (podle pravidel stránkování v tiskových stylech).
-const vendor = f => new URL("../assets/vendor/" + f + "?v=20261209a", import.meta.url).href;
+const vendor = f => new URL("../assets/vendor/" + f + "?v=20261209b", import.meta.url).href;
 const loaded = {};
 function loadScript(f, test) {
   if (test()) return Promise.resolve();
@@ -253,7 +253,7 @@ function loadHtml2pdf() {
   if (window.html2pdf) return Promise.resolve(window.html2pdf);
   return h2pLoading ||= new Promise((ok, fail) => {
     const sc = document.createElement("script");
-    sc.src = new URL("../assets/vendor/html2pdf.bundle.min.js?v=20261209a", import.meta.url).href;
+    sc.src = new URL("../assets/vendor/html2pdf.bundle.min.js?v=20261209b", import.meta.url).href;
     sc.onload = () => ok(window.html2pdf); sc.onerror = () => { h2pLoading = null; fail(new Error("Nepodařilo se načíst nástroj pro PDF (jste online?).")); };
     document.head.appendChild(sc);
   });

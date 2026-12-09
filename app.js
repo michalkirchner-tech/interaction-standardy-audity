@@ -1,19 +1,19 @@
 // Standardy a audity – úvodní stránka s dlaždicemi značek
-import { supabase, getProfile } from "./js/supabase.js?v=20261209a";
-import { exportPdf, exportXlsx } from "./js/export.js?v=20261209a";
-import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261209a";
+import { supabase, getProfile } from "./js/supabase.js?v=20261209b";
+import { exportPdf, exportXlsx } from "./js/export.js?v=20261209b";
+import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261209b";
 import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261207e";
-import { renderUsers } from "./js/users.js?v=20261209a";
-import { openGallery } from "./js/gallery.js?v=20261209a";
-import { openPreview } from "./js/preview.js?v=20261209a";
-import { renderMultibrand } from "./js/multibrand.js?v=20261209a";
-import { renderKpi } from "./js/kpi.js?v=20261209a";
+import { renderUsers } from "./js/users.js?v=20261209b";
+import { openGallery } from "./js/gallery.js?v=20261209b";
+import { openPreview } from "./js/preview.js?v=20261209b";
+import { renderMultibrand } from "./js/multibrand.js?v=20261209b";
+import { renderKpi } from "./js/kpi.js?v=20261209b";
 import { renderObrat } from "./js/obrat.js?v=20261207d";
 import { renderNaklady } from "./js/naklady.js?v=20261207d";
 import { renderStredisko } from "./js/stredisko.js?v=20261207d";
 import { renderParovani } from "./js/parovani.js?v=20261207d";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
-import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261209a";
+import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261209b";
 
 const BRANDS = [
   { id: "arval",      name: "Arval",       logo: "assets/logos/arval.png",      wide: true, url: "arval/" },
@@ -249,6 +249,7 @@ async function renderResultsBrand(b) {
     if (search) { search.oninput = () => { filt.q = search.value; applySearch(); }; applySearch(); }
     const kind = document.getElementById("fKind"); if (kind) kind.onchange = () => { filt.kind = kind.value; draw(); };
     const per = document.getElementById("fPeriod"); if (per) per.onchange = () => { filt.period = per.value; draw(); };
+    const srt = document.getElementById("fSort"); if (srt) srt.onchange = () => { filt.sort = srt.value; draw(); };
     dash.querySelectorAll("#fKraj input[type=checkbox]").forEach(cb => cb.onchange = () => {
       filt.kraje = [...dash.querySelectorAll("#fKraj input:checked")].map(x => x.value); draw();
     });

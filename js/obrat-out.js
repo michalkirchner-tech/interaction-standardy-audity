@@ -1,5 +1,5 @@
 // Obrat 104 – export do PDF (tisk prohlížeče) a do Excelu (čísla jako čísla, 2 listy)
-import { zip } from "./export.js?v=20261209a";
+import { zip } from "./export.js?v=20261209b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];

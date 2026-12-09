@@ -1,7 +1,7 @@
 // Veřejná stránka pro partnera: vyplnění vstupů KPI přes jedinečný odkaz (bez přihlášení)
-import { supabase } from "./supabase.js?v=20261209a";
-import { LAK, KAR, periodName, periodRange } from "./kpi-defs.js?v=20261209a";
-import { hoursHtml, bindHours, collectHours } from "./kpi-hours.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
+import { LAK, KAR, periodName, periodRange } from "./kpi-defs.js?v=20261209b";
+import { hoursHtml, bindHours, collectHours } from "./kpi-hours.js?v=20261209b";
 
 const app = document.getElementById("app");
 document.getElementById("year").textContent = new Date().getFullYear();

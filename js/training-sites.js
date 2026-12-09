@@ -1,8 +1,8 @@
 // Školení – přehled po pobočkách (Stellantis).
 // Jedna pobočka (adresa) = jeden řádek, u ní všechny značky a jména proškolených podle jednotlivých školení.
 // Termíny školení se doplní později z prezenčních listů – do té doby „absolvoval, termín bude doplněn“.
-import { supabase } from "./supabase.js?v=20261209a";
-import { exportPdf, exportXlsx } from "./export.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
+import { exportPdf, exportXlsx } from "./export.js?v=20261209b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const czDate = iso => iso ? iso.split("-").reverse().map((x, i) => i < 2 ? String(+x) : x).join(". ") : "";

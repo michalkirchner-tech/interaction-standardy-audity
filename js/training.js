@@ -2,8 +2,8 @@
 // Každý program (např. Škoda Auto + Porsche ČR) má vlastní sadu kurzů v databázi (tabulka training_courses).
 // U kurzu je pro každou značku uvedeno, zda je povinný (P) nebo volitelný (V).
 // Kvalifikační cesta je splněná, když má účastník všechny povinné kurzy své značky.
-import { supabase } from "./supabase.js?v=20261209a";
-import { exportPdf, exportXlsx } from "./export.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
+import { exportPdf, exportXlsx } from "./export.js?v=20261209b";
 import { importBoxHtml, bindImport } from "./training-import.js?v=20261124e";
 import { renderSites, loadSites, presetSiteFilter } from "./training-sites.js?v=20261124c";
 

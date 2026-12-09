@@ -1,5 +1,5 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
-import { supabase } from "./supabase.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
 import { SERVICES } from "./obrat.js?v=20261207d";
 import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText } from "./naklady.js?v=20261207d";
 

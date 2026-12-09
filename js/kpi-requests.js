@@ -1,8 +1,8 @@
 // KPI – sběr dat od partnera: jedinečné odkazy k online vyplnění
-import { supabase } from "./supabase.js?v=20261209a";
-import { PTYPES, periodNos, periodName, LAK, KAR, PAINT, fmtNum } from "./kpi.js?v=20261209a";
-import { DEPTS } from "./kpi-defs.js?v=20261209a";
-import { buildTemplate, readTemplate } from "./kpi-xlsx.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
+import { PTYPES, periodNos, periodName, LAK, KAR, PAINT, fmtNum } from "./kpi.js?v=20261209b";
+import { DEPTS } from "./kpi-defs.js?v=20261209b";
+import { buildTemplate, readTemplate } from "./kpi-xlsx.js?v=20261209b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtD = iso => new Date(iso).toLocaleDateString("cs-CZ");

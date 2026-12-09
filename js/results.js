@@ -1,5 +1,5 @@
 // Výsledky auditů: přehledy podle značek a import auditů (admin)
-import { supabase } from "./supabase.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
 
 export const RESULT_BRANDS = [
   { id: "arval",      name: "Arval",      logo: "assets/logos/arval.png",      wide: true, form: "arval/" },
@@ -77,7 +77,24 @@ export const KRAJE = ["Hlavní město Praha", "Středočeský kraj", "Jihočesk�
 export const KINDS = { ostry: "Ostrý audit", nulty: "Nultý audit" };
 export const PERIODS = { "": "Všechny termíny", "1": "Do 1 měsíce", "3": "Do kvartálu (3 měsíce)", "6": "Do půl roku", "12": "Do roku" };
 export const NO_KRAJ = "(kraj neuveden)";
-export const defaultFilter = () => ({ kind: "ostry", period: "", kraje: [], q: "" });
+export const defaultFilter = () => ({ kind: "ostry", period: "", kraje: [], q: "", sort: "" });
+// Řazení přehledu; prázdné = výchozí (u značek s platností podle platnosti, jinak od nejnovějšího auditu). Neaktivní zákazníci vždy na konci.
+const SORTS = { status: "Podle platnosti (propadlé nahoře)", new: "Datum auditu – od nejnovějších", old: "Datum auditu – od nejstarších", az: "Abecedně A–Z", za: "Abecedně Z–A", kraj: "Podle kraje" };
+const cmpName = (a, b) => (a.partner || "").localeCompare(b.partner || "", "cs", { sensitivity: "base" });
+function sortList(brand, list, f) {
+  const key = f.sort || (NO_VALIDITY.has(brand) || f.kind === "nulty" ? "new" : "status");
+  const inact = (a, b) => !!a.inactive - !!b.inactive;
+  const by = {
+    status: byStatus,
+    new: (a, b) => b.audit_date.localeCompare(a.audit_date) || cmpName(a, b),
+    old: (a, b) => a.audit_date.localeCompare(b.audit_date) || cmpName(a, b),
+    az: cmpName,
+    za: (a, b) => cmpName(b, a),
+    kraj: (a, b) => (a.kraj || "\uffff").localeCompare(b.kraj || "\uffff", "cs") || cmpName(a, b),
+  }[key] || byStatus;
+  if (!NO_VALIDITY.has(brand)) list = list.map(r => r.st ? r : { ...r, st: stOf(r) });
+  return list.sort(key === "status" ? by : (a, b) => inact(a, b) || by(a, b));
+}
 const todayIso = () => { const d = today(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 // Řádky podle filtru (typ auditu, kraj) → u každého zákazníka nejnovější → termín v období → hledání
@@ -112,6 +129,9 @@ function filtersHtml(brand, rows, f) {
           ${opts.map(k => { const n = cnt(k); return `<label class="${n ? "" : "f-empty"}"><input type="checkbox" value="${esc(k)}"${f.kraje.includes(k) ? " checked" : ""}> <span>${esc(k)}</span> <em>${n}</em></label>`; }).join("")}
           <div class="f-kraj-act"><button type="button" class="btn-exp" data-kraj-clear>Všechny kraje</button></div>
         </div></details></div>
+      <label class="f-field"><span>Řazení</span><select id="fSort">
+        ${Object.entries(SORTS).filter(([v]) => v !== "status" || !(NO_VALIDITY.has(brand) || f.kind === "nulty")).map(([v, t]) => `<option value="${v}"${(f.sort || (NO_VALIDITY.has(brand) || f.kind === "nulty" ? "new" : "status")) === v ? " selected" : ""}>${t}</option>`).join("")}
+      </select></label>
     </div>
     ${f.kind === "nulty" ? `<p class="f-note">Nultý audit je jednorázový – nemá platnost ani termín příštího auditu.</p>` : ""}
     ${f.period && !NO_VALIDITY.has(brand) && f.kind !== "nulty" ? `<p class="f-note">Zobrazeny jsou servisy, kterým termín příštího auditu skončí ${PERIODS[f.period].toLowerCase()} (do ${czDate(addMonths(todayIso(), +f.period))}), včetně těch, které už propadly.</p>` : ""}`;
@@ -373,7 +393,7 @@ function arvalCells(r, defs) {
 export function dashboardHtml(brand, rows, isAdmin, defs, f = defaultFilter()) {
   if (NO_VALIDITY.has(brand)) return stellantisDashboardHtml(rows, isAdmin, f, brand);
   const arv = brand === "arval" && defs;
-  const list = filterList(brand, rows, { ...f, q: "" }).map(r => ({ ...r, st: stOf(r) })).sort(byStatus);
+  const list = sortList(brand, filterList(brand, rows, { ...f, q: "" }), f);
   const cnt = k => list.filter(r => r.st.key === k).length;
   return `
     ${f.kind === "nulty" ? `<div class="kpis kpis-1"><div class="kpi"><span class="kpi-n">${list.length}</span><span class="kpi-l">Zákazníků s nultým auditem${inactNote(list)}</span></div></div>` : `
@@ -404,7 +424,7 @@ export function dashboardHtml(brand, rows, isAdmin, defs, f = defaultFilter()) {
 }
 
 function stellantisDashboardHtml(rows, isAdmin, f, brand = "stellantis") {
-  const list = filterList(brand, rows, { ...f, q: "" }).sort((a, b) => (!!a.inactive - !!b.inactive) || b.audit_date.localeCompare(a.audit_date));
+  const list = sortList(brand, filterList(brand, rows, { ...f, q: "" }), f);
   const ok = r => /^Úspěšný/.test(r.result || "");
   const act = list.filter(r => !r.inactive), nOk = act.filter(ok).length;
   return `
@@ -465,9 +485,7 @@ function importBoxHtml(brand) {
 
 // ---------- Export přehledu (PDF / Excel) ----------
 function sortedList(brand, rows, f) {
-  const list = filterList(brand, rows, f);
-  if (NO_VALIDITY.has(brand)) return list.sort((a, b) => (!!a.inactive - !!b.inactive) || b.audit_date.localeCompare(a.audit_date));
-  return list.map(r => ({ ...r, st: stOf(r) })).sort(byStatus);
+  return sortList(brand, filterList(brand, rows, f), f);
 }
 function extText(meta, brand) {
   if (!meta) return ["", ""];

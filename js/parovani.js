@@ -1,6 +1,6 @@
 // Párování obratu a nákladů podle skupin (Rekvalifikace, Škoda Auto, …) – jen pro administrátora
 // Přiřazení: ruční (pair_group = id skupiny / "none") má přednost, jinak automaticky podle klíčových slov.
-import { supabase } from "./supabase.js?v=20261209a";
+import { supabase } from "./supabase.js?v=20261209b";
 import { writeBook, XS } from "./obrat-out.js?v=20261204e";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
