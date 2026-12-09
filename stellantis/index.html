@@ -14,10 +14,10 @@
 <title>Certifikační audit karosárny Stellantis</title>
 <style>html.ia-guard body{visibility:hidden}</style>
 <script>document.documentElement.classList.add("ia-guard")</script>
-<script type="module" src="../js/guard.js?v=20261121c"></script>
-<script type="module" src="../js/db-bridge.js?v=20261121c"></script>
-<script type="module" src="../js/photos.js?v=20261121c"></script>
-<script type="module" src="../js/locations.js?v=20261121c"></script>
+<script type="module" src="../js/guard.js?v=20261209a"></script>
+<script type="module" src="../js/db-bridge.js?v=20261209a"></script>
+<script type="module" src="../js/photos.js?v=20261209a"></script>
+<script type="module" src="../js/locations.js?v=20261209a"></script>
 
 <style>
 /* Layout: sticky top bar + section sidebar + single-column form; print renders every section as the A4 audit sheet. */
@@ -142,7 +142,7 @@ button{font-family:inherit;}
 .hint{font-size:.84rem; color:var(--steel); margin:10px 0 0;}
 
 /* criteria rows */
-.crit-head,.row{display:grid; grid-template-columns:46px minmax(0,.9fr) minmax(0,1.6fr) 104px 34px 64px; gap:0 12px; align-items:start;}
+.crit-head,.row{display:grid; grid-template-columns:46px minmax(0,.9fr) minmax(0,1.6fr) 104px auto 64px; gap:0 12px; align-items:start;}
 .crit-head .h-chk{text-align:center;}
 .row>.chk{justify-self:center;}
 .crit-head .h-pt{display:none;}
@@ -234,7 +234,7 @@ button{font-family:inherit;}
   .field input[type=text],.field input[type=number],.field input[type=date],.field textarea,.field select{font-size:16px; padding:10px 12px;}
   .chk{width:26px; height:26px;}
   .crit-head{display:none;}
-  .row{grid-template-columns:minmax(0,1fr) 34px 34px; grid-template-areas:"rn photo chk" "rk photo chk" "rp photo chk" "spec photo chk"; gap:2px 10px;}
+  .row{grid-template-columns:minmax(0,1fr) auto 34px; grid-template-areas:"rn photo chk" "rk photo chk" "rp photo chk" "spec photo chk"; gap:2px 10px;}
   .row>.spec-btn{grid-area:spec; justify-self:start; margin-top:6px;}
   .row>.chk{grid-area:chk;} .row>.rn{grid-area:rn;} .row>.rk{grid-area:rk;} .row>.rp{grid-area:rp;} .row>.photo-btn{grid-area:photo;}
   .row>.rk:empty{display:none;}
@@ -317,7 +317,7 @@ button{font-family:inherit;}
 .ia-home-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media print{.ia-home-btn{display:none!important}}
 </style>
-<link rel="stylesheet" href="../mobile.css?v=20261121c">
+<link rel="stylesheet" href="../mobile.css?v=20261209a">
 </head>
 <body>
 <div class="app">

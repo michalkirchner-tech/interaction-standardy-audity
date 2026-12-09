@@ -1,19 +1,19 @@
 // Standardy a audity – úvodní stránka s dlaždicemi značek
-import { supabase, getProfile } from "./js/supabase.js?v=20261121c";
-import { exportPdf, exportXlsx } from "./js/export.js?v=20261121c";
-import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261121c";
+import { supabase, getProfile } from "./js/supabase.js?v=20261209a";
+import { exportPdf, exportXlsx } from "./js/export.js?v=20261209a";
+import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261209a";
 import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261207e";
-import { renderUsers } from "./js/users.js?v=20261121c";
-import { openGallery } from "./js/gallery.js?v=20261121c";
-import { openPreview } from "./js/preview.js?v=20261121c";
-import { renderMultibrand } from "./js/multibrand.js?v=20261121c";
-import { renderKpi } from "./js/kpi.js?v=20261121c";
+import { renderUsers } from "./js/users.js?v=20261209a";
+import { openGallery } from "./js/gallery.js?v=20261209a";
+import { openPreview } from "./js/preview.js?v=20261209a";
+import { renderMultibrand } from "./js/multibrand.js?v=20261209a";
+import { renderKpi } from "./js/kpi.js?v=20261209a";
 import { renderObrat } from "./js/obrat.js?v=20261207d";
 import { renderNaklady } from "./js/naklady.js?v=20261207d";
 import { renderStredisko } from "./js/stredisko.js?v=20261207d";
 import { renderParovani } from "./js/parovani.js?v=20261207d";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
-import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261121c";
+import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261209a";
 
 const BRANDS = [
   { id: "arval",      name: "Arval",       logo: "assets/logos/arval.png",      wide: true, url: "arval/" },

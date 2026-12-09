@@ -1,6 +1,6 @@
 // Obrat střediska 104 (školení, audity, poradenství) – jen pro administrátora
 // Krok 1: souhrn proti plánu, ruční zadávání a seznam položek
-import { supabase } from "./supabase.js?v=20261121c";
+import { supabase } from "./supabase.js?v=20261209a";
 import { exportObratPdf, exportObratXlsx } from "./obrat-out.js?v=20261204e";
 import { parseInvoice } from "./obrat-invoice.js?v=20261204e";
 import { loadPairGroups, pairSelectHtml, pairTag, openPairing } from "./parovani.js?v=20261207d";

@@ -1,6 +1,6 @@
 // Ochrana podstránek: bez přihlášení přesměruje na úvodní (přihlašovací) stránku.
-import { supabase } from "./supabase.js?v=20261121c";
-import { registerSW } from "./pwa.js?v=20261121c";
+import { supabase } from "./supabase.js?v=20261209a";
+import { registerSW } from "./pwa.js?v=20261209a";
 registerSW();
 
 const { data: { session } } = await supabase.auth.getSession();

@@ -2,7 +2,7 @@
 // 1) přečte soubor, rozpozná kurz (z názvu školení) a datum (první den školení),
 // 2) každého účastníka spáruje s lidmi v databázi (jméno + dealer / číslo organizace),
 // 3) ukáže náhled změn – uloží se až po potvrzení.
-import { supabase } from "./supabase.js?v=20261121c";
+import { supabase } from "./supabase.js?v=20261209a";
 import { readFirstSheet } from "./xlsx-read.js?v=20261123b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

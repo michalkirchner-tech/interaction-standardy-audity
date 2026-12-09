@@ -1,6 +1,6 @@
 // Fotky ke kritériím auditu: zmenšení v zařízení → uložení do Supabase Storage (složka podle zákazníka)
 // Ve stavu formuláře se ukládá jen cesta k fotce a malá miniatura (pár kB), ne fotka samotná.
-import { supabase } from "./supabase.js?v=20261121c";
+import { supabase } from "./supabase.js?v=20261209a";
 
 const BUCKET = "audit-photos";
 const MAX_SIDE = 1200, QUALITY = 0.55;   // velká fotka: delší strana 1200 px, JPEG 55 % (obvykle 80–200 kB)
@@ -49,19 +49,20 @@ addEventListener("online", flush);
 addEventListener("beforeunload", e => { if (pending.size) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------- okno s fotkou ----------
-function viewer(item, getState, opts, retake) {
+function viewer(item, getState, opts, retake, insert) {
   const back = document.createElement("div");
   back.className = "iaph-back no-print";
   back.innerHTML = `<div class="iaph-box" role="dialog" aria-modal="true">
     <div class="iaph-head"><strong>Fotka ke kritériu</strong><button type="button" class="iaph-x" aria-label="Zavřít">×</button></div>
     <div class="iaph-img"><img alt="Fotka kritéria" src="${esc(item.t)}"><span class="iaph-load">Načítám fotku…</span></div>
-    <div class="iaph-meta">${item.at ? `Pořízeno ${new Date(item.at).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })}` : ""}${item.up === false ? ` · <b class="iaph-warn">zatím nenahráno do úložiště</b>` : ""}</div>
-    <div class="iaph-act"><button type="button" data-a="retake">Vyfotit znovu</button><button type="button" data-a="del" class="red">Smazat fotku</button><button type="button" data-a="close" class="ghost">Zavřít</button></div></div>`;
+    <div class="iaph-meta">${item.at ? `${item.src === "g" ? "Vloženo ze souboru, pořízeno" : "Pořízeno"} ${new Date(item.at).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })}` : ""}${item.up === false ? ` · <b class="iaph-warn">zatím nenahráno do úložiště</b>` : ""}</div>
+    <div class="iaph-act"><button type="button" data-a="retake">Vyfotit znovu</button><button type="button" data-a="insert">Vložit jinou fotku</button><button type="button" data-a="del" class="red">Smazat fotku</button><button type="button" data-a="close" class="ghost">Zavřít</button></div></div>`;
   const close = () => back.remove();
   back.addEventListener("mousedown", e => { if (e.target === back) close(); });
   back.querySelector(".iaph-x").onclick = close;
   back.querySelector('[data-a="close"]').onclick = close;
   back.querySelector('[data-a="retake"]').onclick = () => { close(); retake(); };
+  back.querySelector('[data-a="insert"]').onclick = () => { close(); insert(); };
   back.querySelector('[data-a="del"]').onclick = async () => {
     if (!confirm("Smazat tuto fotku?")) return;
     const st = getState(); delete st.photos[opts.id];
@@ -91,29 +92,40 @@ const noCapture = () => { try { return localStorage.getItem(NOCAP_KEY) === "1"; 
 if (!noCapture()) picker.setAttribute("capture", "environment");
 (document.body ? Promise.resolve() : new Promise(r => addEventListener("DOMContentLoaded", r))).then(() => document.body.appendChild(picker));
 const clearWait = () => { try { sessionStorage.removeItem(WAIT_KEY); } catch {} };
+// druhé políčko bez fotoaparátu: v telefonu otevře galerii, v počítači průzkumník souborů
+const galleryPicker = document.createElement("input");
+galleryPicker.type = "file"; galleryPicker.accept = "image/*";
+galleryPicker.style.cssText = picker.style.cssText;
+galleryPicker.setAttribute("aria-hidden", "true"); galleryPicker.tabIndex = -1;
+(document.body ? Promise.resolve() : new Promise(r => addEventListener("DOMContentLoaded", r))).then(() => document.body.appendChild(galleryPicker));
 
-function openPicker(id, getState, opts, btn) {
+function openPicker(id, getState, opts, btn, fromGallery) {
   if (!String(opts.partner() || "").trim()) { alert("Nejdřív vyplňte název zákazníka – fotky se ukládají do složky podle zákazníka."); return; }
-  target = { id, getState, opts, btn };
-  try { sessionStorage.setItem(WAIT_KEY, JSON.stringify({ id, path: location.pathname, at: Date.now() })); } catch {}
-  picker.value = "";
-  picker.click();
+  target = { id, getState, opts, btn, g: !!fromGallery };
+  const inp = fromGallery ? galleryPicker : picker;
+  if (!fromGallery) { try { sessionStorage.setItem(WAIT_KEY, JSON.stringify({ id, path: location.pathname, at: Date.now() })); } catch {} }
+  inp.value = "";
+  inp.click();
 }
 picker.addEventListener("cancel", () => { clearWait(); target = null; });
-picker.addEventListener("change", async () => {
-  clearWait();
-  const file = picker.files && picker.files[0]; picker.value = "";
+galleryPicker.addEventListener("cancel", () => { target = null; });
+picker.addEventListener("change", () => { clearWait(); const f = picker.files && picker.files[0]; picker.value = ""; useFile(f); });
+galleryPicker.addEventListener("change", () => { const f = galleryPicker.files && galleryPicker.files[0]; galleryPicker.value = ""; useFile(f); });
+async function useFile(file) {
   const t = target; target = null;
   if (!file || !t) return;
+  if (file.type && !file.type.startsWith("image/")) { alert("Vybraný soubor není obrázek."); return; }
   const { id, getState, opts } = t;
   document.querySelectorAll(`[data-iaph="${CSS.escape(id)}"]`).forEach(b => b.classList.add("iaph-busy"));
   let shot;
-  try { shot = await shrink(file); } catch (e) { alert(e.message); rerender(); return; }
+  try { shot = await shrink(file); }
+  catch (e) { alert(/heic|heif/i.test(file.name + file.type) ? "Fotku ve formátu HEIC (iPhone) tento prohlížeč neumí otevřít. Vložte ji prosím přímo z telefonu, nebo ji uložte jako JPG." : e.message); rerender(); return; }
   const folder = [slug(opts.partner()), String(opts.ic() || "").replace(/\D/g, "")].filter(Boolean).join("-") || "bez-nazvu";
   const path = `${BRAND}/${folder}/${slug(id)}-${Date.now()}.jpg`;
   const s = getState(); s.photos = s.photos || {};
   const old = s.photos[id];
-  s.photos[id] = { p: path, t: shot.thumb, at: new Date().toISOString(), kb: Math.round(shot.blob.size / 1024), up: false };
+  const at = t.g && file.lastModified ? new Date(file.lastModified) : new Date();
+  s.photos[id] = { p: path, t: shot.thumb, at: at.toISOString(), kb: Math.round(shot.blob.size / 1024), up: false, ...(t.g ? { src: "g" } : {}) };
   const entry = { blob: shot.blob, tries: 0,
     done: () => { const cur = getState().photos?.[id]; if (cur && cur.p === path) { cur.up = true; opts.changed(); } if (old?.p) supabase.storage.from(BUCKET).remove([old.p]).catch(() => {}); rerender(); },
     fail: () => rerender() };
@@ -121,7 +133,7 @@ picker.addEventListener("change", async () => {
   opts.changed(); rerender();
   try { await upload(path, shot.blob); pending.delete(path); entry.done(); }
   catch (e) { entry.tries++; rerender(); console.warn("Nahrání fotky selhalo, zkusím znovu:", e.message); }
-});
+}
 
 // Telefon během focení stránku zavřel a znovu načetl → fotka se nepřenesla. Upozorníme a příště nabídneme i galerii.
 try {
@@ -159,14 +171,24 @@ function button(id, getState, opts) {
   }
   btn.setAttribute("aria-label", item ? "Zobrazit fotku kritéria" : "Vyfotit kritérium");
   const pick = () => openPicker(id, getState, opts, btn);
-  btn.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); if (item) viewer(item, getState, opts, pick); else pick(); });
+  const insert = () => openPicker(id, getState, opts, btn, true);
+  btn.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); if (item) viewer(item, getState, opts, pick, insert); else pick(); });
   btn.addEventListener("keydown", e => e.stopPropagation());
   wrap.append(btn);
+  if (!item) {
+    const ins = document.createElement("button");
+    ins.type = "button"; ins.className = "iaph-cam iaph-ins"; ins.dataset.iaph = id;
+    ins.title = "Vložit fotku z galerie / ze souboru"; ins.setAttribute("aria-label", "Vložit fotku z galerie nebo ze souboru");
+    ins.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+    ins.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); insert(); });
+    ins.addEventListener("keydown", e => e.stopPropagation());
+    wrap.append(ins);
+  }
   return wrap;
 }
 
 const css = `
-.iaph{display:inline-flex;align-items:center;flex-shrink:0}
+.iaph{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
 .iaph button{width:34px;height:34px;border-radius:8px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .iaph-cam{border:1px solid #d6d6d6;background:#fff;color:#6b6b6b}
 @media (hover:hover){.iaph-cam:hover{border-color:#1e1e1e;color:#1e1e1e}}

@@ -1,5 +1,5 @@
 // Náklady střediska 104 – spotřeba materiálu podle výdejek (jen pro administrátora)
-import { supabase } from "./supabase.js?v=20261121c";
+import { supabase } from "./supabase.js?v=20261209a";
 import { printHtml, writeBook, XS } from "./obrat-out.js?v=20261204e";
 import { loadPairGroups, pairSelectHtml, pairTag, openPairing } from "./parovani.js?v=20261207d";
 let pgroups = [];
