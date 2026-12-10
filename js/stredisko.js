@@ -1,7 +1,7 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
 import { supabase } from "./supabase.js?v=20261209b";
 import { SERVICES } from "./obrat.js?v=20261207d";
-import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText } from "./naklady.js?v=20261207d";
+import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText, costVal, grossVal, isPaid, isOther, isVyd } from "./naklady.js?v=20261210a";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MON = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
@@ -9,6 +9,8 @@ const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "če
 const kc = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 0 }) + " Kč";
 const C_REV = "#2F6BC8", C_COST = "#E91929";
 const sumOf = a => a.reduce((t, i) => t + Number(i.amount), 0);
+const csum = a => a.reduce((t, i) => t + grossVal(i), 0); // spotřeba: všechny výdejky
+const cnet = a => a.reduce((t, i) => t + costVal(i), 0); // po odečtení uhrazeného materiálu a výdejek jiných středisek
 
 let rev = [], yrs = [], cost = [], cplans = [], year = new Date().getFullYear();
 
@@ -41,11 +43,11 @@ function draw() {
   const yl = [...new Set([...rev.map(i => i.year), ...yrs.map(r => r.year), ...cost.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const tot = SERVICES.reduce((t, s) => t + revActual(year, s.id), 0);
   const ptot = SERVICES.reduce((t, s) => t + (revPlan(year, s.id) || 0), 0);
-  const yc = cost.filter(i => i.year === year), ctot = sumOf(yc), cp = costPlan(cplans, year), lastC = sumOf(cost.filter(i => i.year === year - 1));
+  const yc = cost.filter(i => i.year === year), ycv = yc.filter(i => !isPaid(i)), ctot = csum(yc), cn = cnet(yc), hasDed = yc.some(i => !isVyd(i)), cp = costPlan(cplans, year), lastC = csum(cost.filter(i => i.year === year - 1));
   const pct = ptot ? Math.round(tot / ptot * 100) : null;
   // měsíční řady
   const rm = MON.map((_, k) => sumOf(rev.filter(i => i.year === year && i.month === k + 1)));
-  const cm = MON.map((_, k) => sumOf(yc.filter(i => i.month === k + 1)));
+  const cm = MON.map((_, k) => csum(yc.filter(i => i.month === k + 1)));
   const max = Math.max(1, ...rm, ...cm);
   const hasMonthly = rm.some(v => v) || cm.some(v => v);
   box.innerHTML = `
@@ -58,7 +60,8 @@ function draw() {
         <div class="ob-hp">${ptot ? `plán ${kc(ptot)} · ${tot >= ptot ? `<b class="ob-ok">nad plánem o ${kc(tot - ptot)}</b>` : `<b class="ob-bad">do plánu chybí ${kc(ptot - tot)}</b>`}` : "plán nezadán"}</div></div>
       <div class="ob-ring" style="--p:${ptot ? Math.min(tot / ptot * 100, 100) : 0}">${pct != null ? `<b>${pct} %</b><small>plánu</small>` : ""}</div>
       <div class="ob-hs"><div class="ob-hl">Obrat − spotřeba materiálu</div><div class="ob-hv2">${kc(tot - ctot)}</div>
-        <div class="ob-hp">${ctot ? `spotřeba tvoří ${tot ? Math.round(ctot / tot * 100) : 0} % obratu` : "náklady za tento rok nejsou zadané"}</div></div>
+        <div class="ob-hp">${ctot ? `spotřeba tvoří ${tot ? Math.round(ctot / tot * 100) : 0} % obratu` : "náklady za tento rok nejsou zadané"}</div>
+        ${hasDed ? `<div class="nk-net">po odečtení uhrazeného a jiných středisek: <b>${kc(tot - cn)}</b></div>` : ""}</div>
     </div>
     <div class="ob-cards st-cards">${SERVICES.filter(s => s.id !== "elearn" || revActual(year, s.id) || revPlan(year, s.id)).map(s => {
       const a = revActual(year, s.id), p = revPlan(year, s.id);
@@ -70,13 +73,14 @@ function draw() {
     ${yc.length ? `<div class="ob-hero">
       <div><div class="ob-hl">Náklady celkem</div><div class="ob-hv">${kc(ctot)}</div>
         <div class="ob-hp">${costPlanText(ctot, cp, kc)}</div>
-        <div class="ob-hp">${yc.length} výdejek · průměr ${kc(ctot / new Set(yc.map(i => i.month)).size)} za měsíc s výdejkou</div></div>
+        <div class="ob-hp">${ycv.length} výdejek · průměr ${kc(ctot / Math.max(1, new Set(ycv.map(i => i.month)).size))} za měsíc s výdejkou</div>
+        ${hasDed ? `<div class="nk-net">Spotřeba po odečtení: <b>${kc(cn)}</b></div><div class="ob-hp nk-ded">${yc.some(isPaid) ? `<span>1. uhrazený materiál: <b>−${kc(sumOf(yc.filter(isPaid)))}</b></span>` : ""}${yc.some(isOther) ? `<span>2. nepatří mně (jiná střediska): <b>−${kc(sumOf(yc.filter(isOther)))}</b></span>` : ""}</div>` : ""}</div>
       <div class="ob-ring nk-ring${cp && ctot > cp ? " over" : ""}" style="--p:${cp ? Math.min(ctot / cp * 100, 100) : 0}">${cp ? `<b>${Math.round(ctot / cp * 100)} %</b><small>plánu</small>` : ""}</div>
       <div class="ob-hs"><div class="ob-hl">Rok ${year - 1}</div><div class="ob-hv2">${lastC ? kc(lastC) : "–"}</div>
         <div class="ob-hp">${lastC ? (ctot <= lastC ? `letos zatím o <b class="ob-ok">${kc(lastC - ctot)}</b> méně` : `letos o <b class="ob-bad">${kc(ctot - lastC)}</b> víc`) : "za loňský rok nejsou náklady zadané"}</div></div>
     </div>` : ""}
     ${yc.length ? `<div class="ob-cards st-cards">
-      ${CATS.map(c => { const v = sumOf(yc.filter(i => i.category === c.id)); return `<div class="ob-card" style="border-top-color:${c.color}"><div class="ob-cn">${c.name}</div><div class="ob-cv">${kc(v)}</div>
+      ${CATS.map(c => { const v = csum(yc.filter(i => i.category === c.id)); return `<div class="ob-card" style="border-top-color:${c.color}"><div class="ob-cn">${c.name}</div><div class="ob-cv">${kc(v)}</div>
         <div class="ob-cp">${ctot ? Math.round(v / ctot * 100) : 0} % nákladů</div><div class="ob-bar"><i style="width:${ctot ? v / ctot * 100 : 0}%;background:${c.color}"></i></div></div>`; }).join("")}
     </div>` : `<div class="empty">Za rok ${year} nejsou zadané žádné náklady.</div>`}
 

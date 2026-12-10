@@ -903,3 +903,14 @@ body.gal-open { overflow: hidden; }
 .bk-tbl{border-collapse:collapse;font-size:.85rem;margin:4px 0 8px}
 .bk-tbl th,.bk-tbl td{padding:2px 10px 2px 0;text-align:right}.bk-tbl th:first-child,.bk-tbl td:first-child{text-align:left;padding-right:18px}
 .bk-tbl th{font-weight:600;color:#666}
+/* Spotřeba: uhrazený materiál a výdejky jiných středisek */
+.nk-ded{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:.85rem;opacity:.95}
+.nk-tag{display:inline-block;font-size:.72rem;font-weight:700;border-radius:10px;padding:1px 8px;margin:0 6px 2px 0}
+.nk-tag-paid{background:#e3f4e6;color:#1d7a33}
+.nk-tag-other{background:#eee;color:#555;border:1px solid #ccc}
+tr.nk-other td{color:#999}
+tr.nk-other td s{color:#999}
+tr.nk-paid{background:#f4fbf5}
+.btn-logout.nk-on{background:#555;color:#fff}
+.nk-net{margin-top:8px;font-size:1rem;color:#fff;background:rgba(95,208,143,.18);border-left:3px solid #5fd08f;padding:4px 10px;border-radius:4px;display:inline-block}
+.nk-net b{font-size:1.15rem}

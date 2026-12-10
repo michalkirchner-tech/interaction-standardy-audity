@@ -71,7 +71,8 @@ export async function renderParovani(app) {
   try {
     const [a, b, c] = await Promise.all([supabase.from("rev_items").select("*"), supabase.from("cost_items").select("*"), supabase.from("pair_groups").select("*").order("sort")]);
     for (const r of [a, b, c]) if (r.error) throw r.error;
-    rev = a.data; cost = b.data; groups = c.data;
+    // párují se výdejky (i ty, co patří jinému středisku); uhrazený materiál není výdejka
+    rev = a.data; cost = b.data.filter(i => i.kind !== "uhrazeno"); groups = c.data;
   } catch (e) { document.getElementById("pvBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
   draw();
 }
