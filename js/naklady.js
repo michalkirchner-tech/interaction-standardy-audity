@@ -68,7 +68,7 @@ function draw() {
   const yl = [...new Set([...items.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const yi = items.filter(i => i.year === year), tot = sumOf(yi), last = sumOf(items.filter(i => i.year === year - 1));
   const yv = yi.filter(i => !isPaid(i)), months = new Set(yv.map(i => i.month)).size;
-  const p = costPlan(plans, year), pct = p ? Math.round(tot / p * 100) : null;
+  const p = costPlan(plans, year), net = netSum(yi), pct = p ? Math.round(net / p * 100) : null, pNote = p && yi.some(i => !isVyd(i)) ? " <small>(po odečtení 1. a 2.)</small>" : "";
   box.innerHTML = `
     <div class="ob-top">
       <label>Rok <select id="nkYear">${yl.map(y => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
@@ -80,9 +80,9 @@ function draw() {
     <div id="nkPlan"></div>
     <div class="ob-hero nk-hero">
       <div><div class="ob-hl">Náklady ${year} celkem</div><div class="ob-hv">${kc(tot)}</div>
-        <div class="ob-hp">${costPlanText(tot, p, kc)}</div>
+        <div class="ob-hp">${costPlanText(net, p, kc)}${pNote}</div>
         <div class="ob-hp">${yv.length} výdejek · průměr ${kc(months ? tot / months : 0)} za měsíc s výdejkou</div>${deductHtml(yi)}</div>
-      <div class="ob-ring nk-ring${p && tot > p ? " over" : ""}" style="--p:${p ? Math.min(tot / p * 100, 100) : 0}">${pct != null ? `<b>${pct} %</b><small>plánu</small>` : ""}</div>
+      <div class="ob-ring nk-ring${p && net > p ? " over" : ""}" style="--p:${p ? Math.min(net / p * 100, 100) : 0}">${pct != null ? `<b>${pct} %</b><small>plánu</small>` : ""}</div>
       <div class="ob-hs"><div class="ob-hl">Rok ${year - 1}</div><div class="ob-hv2">${last ? kc(last) : "–"}</div>
         <div class="ob-hp">${last ? "" : "za loňský rok nejsou náklady zadané"}</div></div>
     </div>
@@ -238,7 +238,7 @@ function exportPdf() {
     ${CATS.map(c => { const v = sumOf(yi.filter(i => i.category === c.id)); return `<tr><td>${c.name}</td><td>${f(v)}</td><td>${tot ? Math.round(v / tot * 100) : 0} %</td></tr>`; }).join("")}
     <tr class="px-tot"><td>Celkem</td><td>${f(tot)}</td><td>100 %</td></tr></tbody></table>
     ${yi.some(i => !isVyd(i)) ? `<p class="px-plan">Spotřeba po odečtení: <b>${f(netSum(yi)) || "0"} Kč</b> (spotřeba ${f(tot) || "0"} Kč − 1. uhrazený materiál ${f(rawSum(yi.filter(isPaid))) || "0"} Kč − 2. výdejky jiných středisek ${f(rawSum(yi.filter(isOther))) || "0"} Kč).</p>` : ""}
-    ${costPlan(plans, year) ? `<p class="px-plan">Plán spotřeby ${year}: <b>${f(costPlan(plans, year))} Kč</b> · čerpáno ${Math.round(tot / costPlan(plans, year) * 100)} % · ${tot <= costPlan(plans, year) ? `zbývá ${f(costPlan(plans, year) - tot)} Kč` : `plán překročen o ${f(tot - costPlan(plans, year))} Kč`}</p>` : ""}
+    ${costPlan(plans, year) ? `<p class="px-plan">Plán spotřeby ${year}: <b>${f(costPlan(plans, year))} Kč</b> · čerpáno ${Math.round(netSum(yi) / costPlan(plans, year) * 100)} % (ze spotřeby po odečtení) · ${netSum(yi) <= costPlan(plans, year) ? `zbývá ${f(costPlan(plans, year) - netSum(yi))} Kč` : `plán překročen o ${f(netSum(yi) - costPlan(plans, year))} Kč`}</p>` : ""}
     <h2 class="px-h2">Vývoj po měsících</h2>
     <table class="px-table px-num"><thead><tr><th>Měsíc</th>${CATS.map(c => `<th>${c.name}</th>`).join("")}<th>Celkem</th><th>Od začátku roku</th></tr></thead><tbody>
     ${mt.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -254,7 +254,7 @@ function exportXls() {
     ...CATS.map(c => { const v = r2(sumOf(yi.filter(i => i.category === c.id))); return [c.name, v, P(tot ? v / tot : 0)]; }),
     [B("Celkem"), B(r2(tot)), P(1)],
     ...(yi.some(i => !isVyd(i)) ? [["1. uhrazený materiál", -r2(rawSum(yi.filter(isPaid))), ""], ["2. výdejky jiných středisek", -r2(rawSum(yi.filter(isOther))), ""], [B("Spotřeba po odečtení"), B(r2(netSum(yi))), ""]] : []),
-    ...(costPlan(plans, year) ? [[], ["Plán spotřeby", costPlan(plans, year), ""], ["Čerpání plánu", r2(tot), P(tot / costPlan(plans, year))], ["Rozdíl (plán − skutečnost)", r2(costPlan(plans, year) - tot), ""]] : []), [],
+    ...(costPlan(plans, year) ? [[], ["Plán spotřeby", costPlan(plans, year), ""], ["Čerpání plánu (spotřeba po odečtení)", r2(netSum(yi)), P(netSum(yi) / costPlan(plans, year))], ["Rozdíl (plán − skutečnost)", r2(costPlan(plans, year) - netSum(yi)), ""]] : []), [],
     [H("Měsíc"), ...CATS.map(c => H(c.name)), H("Celkem"), H("Od začátku roku")],
     ...monthTable().map(r => [r[0], ...r.slice(1).map(r2)])];
   const s2 = [[T(`Výdejky ${year}${fnote() ? " (" + fnote() + ")" : ""}`)], [],

@@ -1,7 +1,7 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
 import { supabase } from "./supabase.js?v=20261209b";
 import { SERVICES } from "./obrat.js?v=20261207d";
-import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText, costVal, grossVal, isPaid, isOther, isVyd } from "./naklady.js?v=20261210a";
+import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText, costVal, grossVal, isPaid, isOther, isVyd } from "./naklady.js?v=20261210b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MON = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
@@ -72,10 +72,10 @@ function draw() {
     <h3 class="st-h"><span class="st-sw" style="background:${C_COST}"></span>Náklady ${year}</h3>
     ${yc.length ? `<div class="ob-hero">
       <div><div class="ob-hl">Náklady celkem</div><div class="ob-hv">${kc(ctot)}</div>
-        <div class="ob-hp">${costPlanText(ctot, cp, kc)}</div>
+        <div class="ob-hp">${costPlanText(cn, cp, kc)}${cp && hasDed ? " <small>(po odečtení 1. a 2.)</small>" : ""}</div>
         <div class="ob-hp">${ycv.length} výdejek · průměr ${kc(ctot / Math.max(1, new Set(ycv.map(i => i.month)).size))} za měsíc s výdejkou</div>
         ${hasDed ? `<div class="nk-net">Spotřeba po odečtení: <b>${kc(cn)}</b></div><div class="ob-hp nk-ded">${yc.some(isPaid) ? `<span>1. uhrazený materiál: <b>−${kc(sumOf(yc.filter(isPaid)))}</b></span>` : ""}${yc.some(isOther) ? `<span>2. nepatří mně (jiná střediska): <b>−${kc(sumOf(yc.filter(isOther)))}</b></span>` : ""}</div>` : ""}</div>
-      <div class="ob-ring nk-ring${cp && ctot > cp ? " over" : ""}" style="--p:${cp ? Math.min(ctot / cp * 100, 100) : 0}">${cp ? `<b>${Math.round(ctot / cp * 100)} %</b><small>plánu</small>` : ""}</div>
+      <div class="ob-ring nk-ring${cp && cn > cp ? " over" : ""}" style="--p:${cp ? Math.min(cn / cp * 100, 100) : 0}">${cp ? `<b>${Math.round(cn / cp * 100)} %</b><small>plánu</small>` : ""}</div>
       <div class="ob-hs"><div class="ob-hl">Rok ${year - 1}</div><div class="ob-hv2">${lastC ? kc(lastC) : "–"}</div>
         <div class="ob-hp">${lastC ? (ctot <= lastC ? `letos zatím o <b class="ob-ok">${kc(lastC - ctot)}</b> méně` : `letos o <b class="ob-bad">${kc(ctot - lastC)}</b> víc`) : "za loňský rok nejsou náklady zadané"}</div></div>
     </div>` : ""}
