@@ -31,9 +31,10 @@ export function costPlanText(tot, p, kcf) {
 // Spotřeba = všechny výdejky (i ty, co patří jinému středisku); uhrazený materiál není výdejka.
 export const grossVal = i => i.kind === "uhrazeno" ? 0 : Number(i.amount || 0);
 // Spotřeba po odečtení: bez výdejek jiných středisek a minus uhrazený materiál
-export const costVal = i => i.other_center ? 0 : (i.kind === "uhrazeno" ? -1 : 1) * Number(i.amount || 0);
-export const isPaid = i => i.kind === "uhrazeno";
-export const isOther = i => !!i.other_center;
+export const costVal = i => i.kind === "uhrazeno" ? -Number(i.amount || 0) : (i.paid || i.other_center) ? 0 : Number(i.amount || 0);
+export const isEntry = i => i.kind === "uhrazeno";          // samostatně zadaný uhrazený materiál (není výdejka)
+export const isPaid = i => isEntry(i) || !!i.paid;          // 1. uhrazený materiál (samostatný záznam nebo výdejka označená „uhrazeno“)
+export const isOther = i => !!i.other_center && !isPaid(i); // 2. výdejka jiného střediska
 export const isVyd = i => !isPaid(i) && !isOther(i);
 export async function loadCosts() {
   const { data, error } = await supabase.from("cost_items").select("*").order("month").order("created_at");
@@ -67,7 +68,7 @@ function draw() {
   const box = document.getElementById("nkBox"); if (!box) return;
   const yl = [...new Set([...items.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const yi = items.filter(i => i.year === year), tot = sumOf(yi), last = sumOf(items.filter(i => i.year === year - 1));
-  const yv = yi.filter(i => !isPaid(i)), months = new Set(yv.map(i => i.month)).size;
+  const yv = yi.filter(i => !isEntry(i)), months = new Set(yv.map(i => i.month)).size;
   const p = costPlan(plans, year), net = netSum(yi), pct = p ? Math.round(net / p * 100) : null, pNote = p && yi.some(i => !isVyd(i)) ? " <small>(po odečtení 1. a 2.)</small>" : "";
   box.innerHTML = `
     <div class="ob-top">
@@ -125,10 +126,10 @@ function list() {
     <div class="ob-tw"><table class="res-table ob-table"><thead><tr><th>Měsíc</th><th>Skupina</th><th>Zákazník / popis</th><th>Název akce</th><th>Výdejka</th><th class="num">Částka (Kč)</th><th>Párování</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr class="${[i.id === editId ? "ob-edit" : "", isOther(i) ? "nk-other" : "", isPaid(i) ? "nk-paid" : ""].join(" ").trim()}"><td>${MONTHS[i.month - 1]}</td>
       <td><span class="ob-dot" style="background:${CV[i.category].color}"></span>${CV[i.category].name}</td>
-      <td>${isPaid(i) ? `<span class="nk-tag nk-tag-paid">Uhrazený materiál</span>` : ""}${isOther(i) ? `<span class="nk-tag nk-tag-other">Patří: ${esc(i.other_center)}</span>` : ""}${esc(i.customer || "")}${i.note ? `<div class="ob-note">${esc(i.note)}</div>` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td>
-      <td class="num">${isPaid(i) ? `<b class="ob-ok">−${kc2(i.amount)}</b>` : kc2(i.amount)}</td>
+      <td>${isEntry(i) ? `<span class="nk-tag nk-tag-paid">Uhrazený materiál</span>` : i.paid ? `<span class="nk-tag nk-tag-paid">Uhrazeno</span>` : ""}${isOther(i) ? `<span class="nk-tag nk-tag-other">Patří: ${esc(i.other_center)}</span>` : ""}${esc(i.customer || "")}${i.note ? `<div class="ob-note">${esc(i.note)}</div>` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td>
+      <td class="num">${isEntry(i) ? `<b class="ob-ok">−${kc2(i.amount)}</b>` : kc2(i.amount)}</td>
       <td class="pv-cell">${pgroups.length ? (pairTag(i, "cost", pgroups) || `<button type="button" class="pv-pairbtn" data-pair="${i.id}" title="Spárovat s ${"obratem"}">🔗 spárovat</button>`) : ""}</td>
-      <td class="ob-act">${isPaid(i) ? "" : `<button type="button" class="btn-logout${isOther(i) ? " nk-on" : ""}" data-oc="${i.id}" title="${isOther(i) ? "Změnit / zrušit středisko" : "Patří jinému středisku"}">⇄</button>`}<button type="button" class="btn-logout" data-ed="${i.id}" title="Upravit">✎</button><button type="button" class="btn-del" data-dl="${i.id}" title="Smazat">✕</button></td></tr>`).join("")}
+      <td class="ob-act">${isEntry(i) ? "" : `<button type="button" class="btn-logout${isOther(i) ? " nk-on" : ""}" data-oc="${i.id}" title="${isOther(i) ? "Změnit / zrušit středisko" : "Patří jinému středisku"}">⇄</button>`}<button type="button" class="btn-logout" data-ed="${i.id}" title="Upravit">✎</button><button type="button" class="btn-del" data-dl="${i.id}" title="Smazat">✕</button></td></tr>`).join("")}
     </tbody></table></div>` : `<div class="empty">Žádná výdejka neodpovídá filtru.</div>`;
   document.querySelectorAll("#nkList [data-pair]").forEach(b => b.onclick = () => openPairing(items.find(x => x.id === b.dataset.pair), "cost"));
   document.querySelectorAll("#nkList [data-ed]").forEach(b => b.onclick = () => { editId = b.dataset.ed; form(); });
@@ -143,7 +144,7 @@ function list() {
   });
   document.querySelectorAll("#nkList [data-dl]").forEach(b => b.onclick = async () => {
     const i = items.find(x => x.id === b.dataset.dl);
-    if (!confirm(`Smazat ${isPaid(i) ? "uhrazený materiál" : "výdejku " + (i.doc_no || "")} „${i.customer || i.action || i.note || ""}“ za ${kc2(i.amount)} Kč?`)) return;
+    if (!confirm(`Smazat ${isEntry(i) ? "uhrazený materiál" : "výdejku " + (i.doc_no || "")} „${i.customer || i.action || i.note || ""}“ za ${kc2(i.amount)} Kč?`)) return;
     const { error } = await supabase.from("cost_items").delete().eq("id", i.id);
     if (error) { alert("Smazání se nepovedlo: " + error.message); return; }
     items = items.filter(x => x.id !== i.id); draw();
@@ -152,7 +153,7 @@ function list() {
 
 function form(newKind) {
   const i = editId ? items.find(x => x.id === editId) : { year, month: Math.min(new Date().getMonth() + 1, 12), category: "skoleni", kind: newKind || "vydejka" };
-  const paid = isPaid(i);
+  const paid = isEntry(i);
   const box = document.getElementById("nkForm");
   box.innerHTML = paid ? `<form class="ob-form" id="nkF"><h3>${editId ? "Upravit uhrazený materiál" : "Uhrazený materiál"} <small class="muted">– částka se odečte od spotřeby</small></h3>
     <div class="ob-grid">
@@ -176,6 +177,7 @@ function form(newKind) {
       <label>Číslo výdejky<input name="doc_no" value="${esc(i.doc_no || "")}" placeholder="např. 26VYD0900123"></label>
       <label>Částka (Kč)<input name="amount" inputmode="decimal" value="${i.amount != null ? kc2(i.amount) : ""}" required></label>
       <label class="ob-wide">Poznámka<input name="note" value="${esc(i.note || "")}"></label>
+      <label class="ob-wide nk-chk"><input type="checkbox" name="paid"${i.paid ? " checked" : ""}> <span><b>Uhrazeno</b> – materiál je zaplacený; výdejka zůstane ve spotřebě, ale odečte se ve „spotřebě po odečtení“ (do poznámky napiš, o co jde)</span></label>
       <label class="ob-wide">Patří jinému středisku <small>(vyplň název – výdejka zůstane ve spotřebě, ale odečte se ve „spotřebě po odečtení“)</small><input name="other_center" value="${esc(i.other_center || "")}" placeholder="prázdné = moje výdejka"></label>
       ${pgroups.length ? `<label class="ob-pair">Skupina párování <small>(proti ${"obratu"})</small>${pairSelectHtml(i, "cost", pgroups)}</label>` : ""}
     </div><div class="ob-msg" id="nkMsg"></div>
@@ -189,10 +191,10 @@ function form(newKind) {
     if (amt == null || isNaN(amt)) { msg.textContent = "Zadej částku jako číslo."; return; }
     const doc = f.doc_no.value.trim();
     if (!paid && doc && !editId && items.some(x => x.doc_no === doc) && !confirm(`Výdejka ${doc} už je uložená. Přesto uložit znovu?`)) return;
-    if (paid && !f.note.value.trim()) { msg.textContent = "Napiš komentář, o co jde."; return; }
+    if ((paid || f.paid?.checked) && !f.note.value.trim()) { msg.textContent = paid ? "Napiš komentář, o co jde." : "U uhrazené výdejky napiš do poznámky, o co jde."; f.note.focus(); return; }
     const rec = { pair_group: f.pair_group ? f.pair_group.value || null : (editId ? items.find(x => x.id === editId).pair_group : null), year: +f.year.value, month: +f.month.value, category: f.category.value, customer: f.customer.value.trim() || null,
       action: f.action.value.trim() || null, doc_no: doc || null, amount: amt, note: f.note.value.trim() || null, updated_at: new Date().toISOString(),
-      kind: paid ? "uhrazeno" : "vydejka", other_center: paid ? null : (f.other_center.value.trim() || null) };
+      kind: paid ? "uhrazeno" : "vydejka", paid: !paid && !!f.paid?.checked, other_center: paid ? null : (f.other_center.value.trim() || null) };
     f.querySelector("button[type=submit]").disabled = true;
     const r = editId ? await supabase.from("cost_items").update(rec).eq("id", editId).select().single()
       : await supabase.from("cost_items").insert(rec).select().single();
@@ -244,7 +246,7 @@ function exportPdf() {
     ${mt.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <h2 class="px-h2 px-break">Výdejky${fnote() ? ` (${esc(fnote())})` : ""}</h2>
     <table class="px-table"><thead><tr><th>Měsíc</th><th>Skupina</th><th>Zákazník / popis</th><th>Název akce</th><th>Výdejka</th><th style="text-align:right">Částka</th></tr></thead><tbody>
-    ${rows.map(i => `<tr><td>${MONTHS[i.month - 1]}</td><td>${CV[i.category].name}</td><td>${isPaid(i) ? "<b>Uhrazený materiál:</b> " : ""}${isOther(i) ? `<b>Patří: ${esc(i.other_center)}</b> ` : ""}${esc(i.customer || "")}${isPaid(i) && i.note ? ` – ${esc(i.note)}` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td><td style="text-align:right;white-space:nowrap">${isPaid(i) ? "−" + kc2(i.amount) : kc2(i.amount)}</td></tr>`).join("")}
+    ${rows.map(i => `<tr><td>${MONTHS[i.month - 1]}</td><td>${CV[i.category].name}</td><td>${isEntry(i) ? "<b>Uhrazený materiál:</b> " : i.paid ? "<b>Uhrazeno:</b> " : ""}${isOther(i) ? `<b>Patří: ${esc(i.other_center)}</b> ` : ""}${esc(i.customer || "")}${isPaid(i) && i.note ? ` – ${esc(i.note)}` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td><td style="text-align:right;white-space:nowrap">${isEntry(i) ? "−" + kc2(i.amount) : kc2(i.amount)}</td></tr>`).join("")}
     <tr class="px-tot"><td colspan="5">Spotřeba celkem (${rows.length} položek)</td><td style="text-align:right;white-space:nowrap">${f(sumOf(rows))}</td></tr>${rows.some(i => !isVyd(i)) ? `<tr class="px-tot"><td colspan="5">Spotřeba po odečtení uhrazeného a jiných středisek</td><td style="text-align:right;white-space:nowrap">${f(netSum(rows))}</td></tr>` : ""}</tbody></table>`, `Naklady_104_${year}`);
 }
 function exportXls() {
@@ -259,7 +261,7 @@ function exportXls() {
     ...monthTable().map(r => [r[0], ...r.slice(1).map(r2)])];
   const s2 = [[T(`Výdejky ${year}${fnote() ? " (" + fnote() + ")" : ""}`)], [],
     [H("Měsíc"), H("Skupina"), H("Zákazník / popis"), H("Název akce"), H("Výdejka"), H("Částka (Kč)"), H("Po odečtení (Kč)"), H("Typ"), H("Poznámka")],
-    ...rows.map(i => [MONTHS[i.month - 1], CV[i.category].name, i.customer || "", i.action || "", i.doc_no || "", isPaid(i) ? -Number(i.amount) : Number(i.amount), r2(costVal(i)), isPaid(i) ? "uhrazený materiál" : isOther(i) ? "patří: " + i.other_center : "výdejka", i.note || ""]),
+    ...rows.map(i => [MONTHS[i.month - 1], CV[i.category].name, i.customer || "", i.action || "", i.doc_no || "", isEntry(i) ? -Number(i.amount) : Number(i.amount), r2(costVal(i)), isEntry(i) ? "uhrazený materiál" : i.paid ? "výdejka – uhrazeno" : isOther(i) ? "patří: " + i.other_center : "výdejka", i.note || ""]),
     [B("Celkem"), "", "", "", "", B(r2(sumOf(rows))), B(r2(netSum(rows))), "", ""]];
   writeBook([[`Souhrn ${year}`, s1, [20, 16, 16, 16, 16, 16, 18], 0], [`Výdejky ${year}`, s2, [11, 14, 36, 26, 16, 15, 15, 22, 30], 3]], `Naklady_104_${year}.xlsx`);
 }

@@ -914,3 +914,5 @@ tr.nk-paid{background:#f4fbf5}
 .btn-logout.nk-on{background:#555;color:#fff}
 .nk-net{margin-top:8px;font-size:1rem;color:#fff;background:rgba(95,208,143,.18);border-left:3px solid #5fd08f;padding:4px 10px;border-radius:4px;display:inline-block}
 .nk-net b{font-size:1.15rem}
+.ob-form label.nk-chk{display:flex;flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;background:#f4fbf5;border:1px solid #cfe9d5;border-radius:8px;padding:8px 10px}
+.ob-form label.nk-chk input{width:auto;margin-top:3px}

@@ -1,7 +1,7 @@
 // Středisko 104 – rozcestník: dashboard obratu a nákladů + dvě prasátka (obrat / náklady)
 import { supabase } from "./supabase.js?v=20261209b";
 import { SERVICES } from "./obrat.js?v=20261207d";
-import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText, costVal, grossVal, isPaid, isOther, isVyd } from "./naklady.js?v=20261210b";
+import { CATS, loadCosts, loadCostPlans, costPlan, costPlanText, costVal, grossVal, isPaid, isOther, isVyd } from "./naklady.js?v=20261210c";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MON = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
@@ -43,7 +43,7 @@ function draw() {
   const yl = [...new Set([...rev.map(i => i.year), ...yrs.map(r => r.year), ...cost.map(i => i.year), new Date().getFullYear()])].sort((a, b) => b - a);
   const tot = SERVICES.reduce((t, s) => t + revActual(year, s.id), 0);
   const ptot = SERVICES.reduce((t, s) => t + (revPlan(year, s.id) || 0), 0);
-  const yc = cost.filter(i => i.year === year), ycv = yc.filter(i => !isPaid(i)), ctot = csum(yc), cn = cnet(yc), hasDed = yc.some(i => !isVyd(i)), cp = costPlan(cplans, year), lastC = csum(cost.filter(i => i.year === year - 1));
+  const yc = cost.filter(i => i.year === year), ycv = yc.filter(i => i.kind !== "uhrazeno"), ctot = csum(yc), cn = cnet(yc), hasDed = yc.some(i => !isVyd(i)), cp = costPlan(cplans, year), lastC = csum(cost.filter(i => i.year === year - 1));
   const pct = ptot ? Math.round(tot / ptot * 100) : null;
   // měsíční řady
   const rm = MON.map((_, k) => sumOf(rev.filter(i => i.year === year && i.month === k + 1)));
