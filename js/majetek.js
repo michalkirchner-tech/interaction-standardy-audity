@@ -57,7 +57,7 @@ async function load() {
   const { data, error } = await supabase.from("assets").select("*").eq("section", sec.id).order("inv_no");
   const box = document.getElementById("mjBox"); if (!box) return;
   if (error) { box.innerHTML = `<div class="empty">Chyba načtení: ${esc(error.message)}</div>`; return; }
-  rows = data; draw();
+  rows = data.sort((a, b) => a.inv_no.localeCompare(b.inv_no, "cs", { numeric: true })); draw();
 }
 
 function draw() {
