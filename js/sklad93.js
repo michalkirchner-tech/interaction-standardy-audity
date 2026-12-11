@@ -6,15 +6,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
 const monthName = p => { const [y, m] = String(p).split("-"); return `${MONTHS[+m - 1]} ${y}`; };
 const qtyF = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 3 });
-const kc = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 0 }) + " Kč";
-const kc2 = v => v == null ? "" : Number(v).toLocaleString("cs-CZ", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 // Sloupce ve sjetině (hledají se podle názvu v záhlaví, ne podle pozice)
 const COLS = {
-  code: ["cislo"], name: ["popis"], qty: ["zasoby"], unit: ["zakladni merna jednotka"], shelf: ["cislo police"],
-  supplier: ["cislo dodavatele"], price: ["voc prodejni (jednotkova) cena"], note: ["poznamka"], note2: ["poznamka 2"],
+  code: ["cislo"], name: ["popis"], qty: ["zasoby"], unit: ["zakladni merna jednotka"],
 };
 
 let snaps = [], cur = null, items = [], filt = { q: "", only: "stock", sort: "code" };
@@ -67,7 +64,6 @@ function draw() {
   const box = document.getElementById("skBox"); if (!box) return;
   const inStock = items.filter(i => Number(i.qty) > 0);
   const neg = items.filter(i => Number(i.qty) < 0);
-  const value = inStock.reduce((t, i) => t + Number(i.qty) * Number(i.price || 0), 0);
   box.innerHTML = `
     <div class="ob-top">
       <label>Sjetina <select id="skSnap">${snaps.map(s => `<option value="${s.id}"${s.id === cur.id ? " selected" : ""}>${monthName(s.period)}${s === snaps[0] ? " (nejnovější)" : ""}</option>`).join("")}</select></label>
@@ -76,11 +72,10 @@ function draw() {
     </div>
     <div class="ob-hero sk-hero">
       <div><div class="ob-hl">Položek skladem</div><div class="ob-hv">${inStock.length}</div><div class="ob-hp">z ${items.length} řádků ve sjetině</div></div>
-      <div><div class="ob-hl">Hodnota skladu</div><div class="ob-hv">${kc(value)}</div><div class="ob-hp">množství × VOC prodejní cena</div></div>
       ${neg.length ? `<div><div class="ob-hl">Záporný stav</div><div class="ob-hv c-exp">${neg.length}</div><div class="ob-hp">položky k prověření</div></div>` : ""}
     </div>
     <div class="ob-top sk-filters">
-      <input id="skQ" type="search" placeholder="Hledat číslo, název, polici, poznámku…" value="${esc(filt.q)}">
+      <input id="skQ" type="search" placeholder="Hledat číslo zboží nebo název…" value="${esc(filt.q)}">
       <label>Zobrazit <select id="skOnly">
         <option value="stock"${filt.only === "stock" ? " selected" : ""}>jen položky skladem</option>
         <option value="all"${filt.only === "all" ? " selected" : ""}>všechny řádky</option>
@@ -88,8 +83,7 @@ function draw() {
       <label>Řadit <select id="skSort">
         <option value="code"${filt.sort === "code" ? " selected" : ""}>podle čísla</option>
         <option value="name"${filt.sort === "name" ? " selected" : ""}>podle názvu</option>
-        <option value="shelf"${filt.sort === "shelf" ? " selected" : ""}>podle police</option>
-        <option value="value"${filt.sort === "value" ? " selected" : ""}>podle hodnoty (nejvyšší)</option></select></label>
+        <option value="qty"${filt.sort === "qty" ? " selected" : ""}>podle zásoby (nejvyšší)</option></select></label>
     </div>
     <div id="skList"></div>`;
   document.getElementById("skSnap").onchange = e => { cur = snaps.find(s => s.id === e.target.value); loadItems(); };
@@ -109,21 +103,18 @@ function drawList() {
   const el = document.getElementById("skList"); if (!el) return;
   const q = norm(filt.q);
   let rows = items.filter(i => filt.only === "all" ? true : filt.only === "stock" ? Number(i.qty) > 0 : Number(i.qty) <= 0);
-  if (q) rows = rows.filter(i => norm([i.code, i.name, i.shelf, i.note, i.supplier].join(" ")).includes(q));
-  const val = i => Number(i.qty) * Number(i.price || 0);
+  if (q) rows = rows.filter(i => norm(i.code + " " + i.name).includes(q));
   const cmp = { code: (a, b) => a.code.localeCompare(b.code, "cs", { numeric: true }), name: (a, b) => (a.name || "").localeCompare(b.name || "", "cs"),
-    shelf: (a, b) => (a.shelf || "~").localeCompare(b.shelf || "~", "cs", { numeric: true }), value: (a, b) => val(b) - val(a) }[filt.sort];
+    qty: (a, b) => Number(b.qty) - Number(a.qty) }[filt.sort];
   rows.sort(cmp);
-  const tot = rows.reduce((t, i) => t + (Number(i.qty) > 0 ? val(i) : 0), 0);
   el.innerHTML = !rows.length ? `<div class="empty">Žádné položky neodpovídají filtru.</div>` : `
     <div class="table-wrap"><table class="res-table sk-table">
-      <thead><tr><th>Číslo</th><th>Popis</th><th class="num">Množství</th><th>MJ</th><th>Police</th><th class="num">Cena / MJ</th><th class="num">Hodnota</th><th>Poznámka</th></tr></thead>
+      <thead><tr><th>Číslo zboží</th><th>Název</th><th class="num">Zásoba</th></tr></thead>
       <tbody>${rows.map(i => `<tr class="${Number(i.qty) < 0 ? "sk-neg" : Number(i.qty) === 0 ? "sk-zero" : ""}">
         <td class="sk-code">${esc(i.code)}</td><td>${esc(i.name)}</td>
-        <td class="num"><b>${qtyF(i.qty)}</b></td><td>${esc(i.unit)}</td><td>${esc(i.shelf)}</td>
-        <td class="num">${kc2(i.price)}</td><td class="num">${Number(i.qty) > 0 ? kc2(Math.round(val(i) * 100) / 100) : ""}</td><td>${esc(i.note)}</td></tr>`).join("")}
+        <td class="num"><b>${qtyF(i.qty)}</b></td></tr>`).join("")}
       </tbody>
-      <tfoot><tr><td colspan="6">Zobrazeno ${rows.length} položek</td><td class="num"><b>${kc(tot)}</b></td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="3">Zobrazeno ${rows.length} položek</td></tr></tfoot>
     </table></div>`;
 }
 
@@ -141,10 +132,7 @@ export function parseSjetina(rows) {
     const code = String(g(r, "code") ?? "").trim();
     if (!code) continue;
     const qty = Number(String(g(r, "qty") ?? 0).replace(",", "."));
-    const notes = [g(r, "note"), g(r, "note2")].map(x => String(x ?? "").trim()).filter(Boolean);
-    const it = { code, name: String(g(r, "name") ?? "").trim(), qty: isNaN(qty) ? 0 : qty, unit: String(g(r, "unit") ?? "").trim(),
-      shelf: String(g(r, "shelf") ?? "").trim(), supplier: String(g(r, "supplier") ?? "").trim(),
-      price: g(r, "price") === "" || g(r, "price") == null ? null : Number(g(r, "price")), note: notes.join(" · ") };
+    const it = { code, name: String(g(r, "name") ?? "").trim(), qty: isNaN(qty) ? 0 : qty, unit: String(g(r, "unit") ?? "").trim() };
     if (seen.has(code)) { dup.push(code); seen.get(code).qty += it.qty; continue; } // stejné číslo 2× → sečíst
     seen.set(code, it); out.push(it);
   }
