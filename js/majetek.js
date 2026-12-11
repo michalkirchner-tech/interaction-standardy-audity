@@ -8,7 +8,7 @@ export const SECTIONS = [
   { id: "kirchner", name: "Majetek Michal Kirchner", icon: "👤" },
   { id: "trachta", name: "Majetek Karel Trachta", icon: "👤" },
   { id: "brand", name: "Majetek kancelář Brand", icon: "🏢" },
-  { id: "vps-karosarna", name: "Majetek VPS karosárna", icon: "🔧" },
+  { id: "vps-karosarna", name: "Majetek VPS karosárna", icon: "🔧", loans: true },
   { id: "vps-ucebna", name: "Majetek VPS učebna", icon: "🎓" },
 ];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -38,7 +38,9 @@ export async function renderMajetekHome(app, attachTilt) {
 }
 
 // ---------- Sekce ----------
-let rows = [], sec = null, q = "", disposals = [];
+let rows = [], sec = null, q = "", disposals = [], loans = [];
+const activeLoan = id => loans.find(l => l.asset_id === id && !l.returned_at);
+const czD = iso => new Date(iso).toLocaleDateString("cs-CZ");
 // Pozice v seznamu se pamatuje (telefon při focení někdy aplikaci znovu načte – pak se vrátíme na stejné místo)
 const POS_KEY = "ia-mj-pos";
 const getPos = () => { try { return JSON.parse(sessionStorage.getItem(POS_KEY) || "null"); } catch { return null; } };
@@ -93,6 +95,14 @@ async function load() {
   const box = document.getElementById("mjBox"); if (!box) return;
   if (error) { box.innerHTML = `<div class="empty">Chyba načtení: ${esc(error.message)}</div>`; return; }
   disposals = dres.data || [];
+  loans = [];
+  if (sec.loans && data.length) {
+    const ids = data.map(r => r.id);
+    for (let i = 0; i < ids.length; i += 150) {
+      const { data: l } = await supabase.from("asset_loans").select("*").in("asset_id", ids.slice(i, i + 150)).order("loaned_at", { ascending: false });
+      loans.push(...(l || []));
+    }
+  }
   const dn = document.getElementById("mjDispN"); if (dn) dn.textContent = disposals.length ? `(${disposals.length})` : "";
   rows = data.sort((a, b) => a.inv_no.localeCompare(b.inv_no, "cs", { numeric: true })); draw();
 }
@@ -105,22 +115,23 @@ function draw() {
   const list = nq ? rows.filter(r => norm([r.inv_no, r.description, r.serial, r.location].join(" ")).includes(nq)) : rows;
   const locs = [...new Set(rows.map(r => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs"));
   box.innerHTML = `
-    <p class="f-note">${pocet(rows.length)}${nq ? ` · zobrazeno ${list.length}` : ""} · ${rows.filter(r => r.photo_path).length} s fotkou</p>
+    <p class="f-note">${pocet(rows.length)}${nq ? ` · zobrazeno ${list.length}` : ""} · ${rows.filter(r => r.photo_path).length} s fotkou${sec.loans ? ` · <b>${rows.filter(r => activeLoan(r.id)).length} půjčeno</b>` : ""}</p>
     <datalist id="mjLocs">${locs.map(l => `<option value="${esc(l)}">`).join("")}</datalist>
     <div class="mj-wrap"><table class="res-table mj-table">
       <thead><tr><th>Foto</th><th>Inv. číslo</th><th>Popis</th><th>Výrobní číslo</th><th>Umístění</th></tr></thead>
-      <tbody>${list.map(r => `<tr data-id="${r.id}">
+      <tbody>${list.map(r => { const ln = sec.loans ? activeLoan(r.id) : null; return `<tr data-id="${r.id}"${ln ? ` class="mj-lent"` : ""}>
         <td class="mj-ph">${r.photo_thumb
           ? `<button type="button" class="mj-thumb" data-view="${r.id}" title="Zvětšit fotku"><img src="${esc(r.photo_thumb)}" alt="Fotka ${esc(r.inv_no)}"></button>`
           : `<button type="button" class="mj-cam" data-cam="${r.id}" title="Vyfotit">📷</button><button type="button" class="mj-cam mj-gal" data-gal="${r.id}" title="Vložit fotku ze souboru / galerie">🖼</button>`}</td>
         <td class="mj-inv">${esc(r.inv_no)}</td>
-        <td>${esc(r.description)}</td>
+        <td>${esc(r.description)}${ln ? `<div class="mj-loanbadge">Půjčeno: <b>${esc(ln.borrower)}</b>${ln.customer ? ` → ${esc(ln.customer)}` : ""} · od ${czD(ln.loaned_at)}</div>` : ""}${sec.loans ? `<div><button type="button" class="mj-loanbtn" data-loan="${r.id}">🔁 Půjčovna</button></div>` : ""}</td>
         <td class="mj-sn">${esc(r.serial || "")}</td>
         <td class="mj-loc"><span>${r.location ? esc(r.location) : `<span class="muted">neuvedeno</span>`}</span> <button type="button" class="mj-edit" data-edit="${r.id}" title="Upravit umístění">✎</button></td>
-      </tr>`).join("")}</tbody></table></div>`;
+      </tr>`; }).join("")}</tbody></table></div>`;
   box.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => pickPhoto(b.dataset.cam, false));
   box.querySelectorAll("[data-gal]").forEach(b => b.onclick = () => pickPhoto(b.dataset.gal, true));
   box.querySelectorAll("[data-view]").forEach(b => b.onclick = () => viewPhoto(rows.find(r => r.id === b.dataset.view)));
+  box.querySelectorAll("[data-loan]").forEach(b => b.onclick = () => openLoan(rows.find(r => r.id === b.dataset.loan)));
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editLoc(b.closest("td"), rows.find(r => r.id === b.dataset.edit)));
   scrollTo(0, y); // překreslení seznamu nesmí posunout stránku
 }
@@ -158,6 +169,53 @@ function openAddForm() {
     document.querySelector(`tr[data-id="${data.id}"]`)?.scrollIntoView({ block: "center" });
     document.querySelector(`tr[data-id="${data.id}"]`)?.classList.add("mj-new");
   };
+}
+
+// ---------- Půjčovna (jen VPS karosárna) ----------
+function openLoan(r) {
+  const ln = activeLoan(r.id), hist = loans.filter(l => l.asset_id === r.id && l.returned_at);
+  const names = [...new Set(["Kirchner Michal", "Trachta Karel", ...loans.map(l => l.borrower)])];
+  const custs = [...new Set(loans.map(l => l.customer).filter(Boolean))];
+  const back = document.createElement("div");
+  back.className = "mjv-back";
+  back.innerHTML = `<div class="mjv-box mj-loanbox" role="dialog" aria-modal="true">
+    <div class="mjv-head"><strong>🔁 Půjčovna · ${esc(r.inv_no)} · ${esc(r.description)}</strong><button type="button" class="mjv-x" aria-label="Zavřít">×</button></div>
+    <div class="mj-loanbody">${ln ? `
+      <div class="mj-loancur">Půjčeno od <b>${czD(ln.loaned_at)}</b><br>Komu (INTERACTION): <b>${esc(ln.borrower)}</b>${ln.customer ? `<br>Zákazník: <b>${esc(ln.customer)}</b>` : ""}</div>
+      <button type="button" class="btn-save" id="lRet">✓ Potvrdit vráceno (dnes)</button>` : `
+      <label>Komu půjčuji (z INTERACTIONu) *<input id="lWho" list="lWhoL" placeholder="Jméno a příjmení"></label>
+      <datalist id="lWhoL">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+      <label>Zákazník (nepovinné)<input id="lCust" list="lCustL" placeholder="Komu se půjčuje u zákazníka"></label>
+      <datalist id="lCustL">${custs.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+      <p class="f-note">Datum půjčení se doplní automaticky (dnes).</p>
+      <button type="button" class="btn-save" id="lSave">Půjčit</button>`}
+      <div class="auth-msg" id="lMsg"></div>
+      ${hist.length ? `<h4 class="sk-h4">Historie půjčení</h4><div class="mj-loanhist">${hist.map(h => `<div>${czD(h.loaned_at)} – ${czD(h.returned_at)} · <b>${esc(h.borrower)}</b>${h.customer ? ` → ${esc(h.customer)}` : ""}</div>`).join("")}</div>` : ""}
+    </div></div>`;
+  const close = () => { back.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("mousedown", e => { if (e.target === back) close(); });
+  back.querySelector(".mjv-x").onclick = close;
+  document.body.appendChild(back);
+  const msg = back.querySelector("#lMsg");
+  if (ln) back.querySelector("#lRet").onclick = async e => {
+    e.target.disabled = true;
+    const { error } = await supabase.from("asset_loans").update({ returned_at: new Date().toISOString() }).eq("id", ln.id);
+    if (error) { msg.textContent = "Uložení se nepodařilo: " + error.message; e.target.disabled = false; return; }
+    ln.returned_at = new Date().toISOString(); close(); draw();
+  };
+  else {
+    back.querySelector("#lWho").focus();
+    back.querySelector("#lSave").onclick = async e => {
+      const who = back.querySelector("#lWho").value.trim(), cust = back.querySelector("#lCust").value.trim();
+      if (!who) { msg.textContent = "Vyplňte, komu z INTERACTIONu půjčujete."; return; }
+      e.target.disabled = true;
+      const { data, error } = await supabase.from("asset_loans").insert({ asset_id: r.id, borrower: who, customer: cust || null }).select().single();
+      if (error) { msg.textContent = error.code === "23505" ? "Položka už je půjčená – obnovte stránku." : "Uložení se nepodařilo: " + error.message; e.target.disabled = false; return; }
+      loans.unshift(data); close(); draw();
+    };
+  }
 }
 
 function showDisposals() {

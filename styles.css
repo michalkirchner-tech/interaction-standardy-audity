@@ -1065,3 +1065,16 @@ tr.mj-new td, .mj-table tr.mj-new { background: #fffbe0; }
   #printExport .pd-sig { break-inside: avoid; }
   #printExport .pd-sn { font-size: 9pt; margin-top: 4px; } #printExport .pd-sn span { color: #666; }
 }
+/* Majetek – půjčovna */
+.mj-loanbtn { margin-top: 6px; border: 1px solid #c9b6e8; background: #f6f1fd; color: #5b2fa0; border-radius: 7px; padding: 4px 10px; font: 600 .8rem "Open Sans", sans-serif; cursor: pointer; }
+tr.mj-lent td { background: #ececec; color: #888; }
+tr.mj-lent .mj-thumb img { filter: grayscale(1); opacity: .6; }
+tr.mj-lent .mj-loanbtn { background: #fff; border-color: #888; color: #333; }
+.mj-loanbadge { margin-top: 4px; font-size: .82rem; color: #555; background: #fff; border: 1px dashed #aaa; border-radius: 6px; padding: 3px 8px; display: inline-block; }
+.mj-loanbox { max-width: 480px; }
+.mj-loanbody { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.mj-loanbody label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .9rem; }
+.mj-loanbody input { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--ia-light); border-radius: 8px; }
+.mj-loancur { background: #f3f3f3; border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+.mj-loanhist { font-size: .85rem; color: #555; display: flex; flex-direction: column; gap: 3px; }
+@media (max-width: 700px) { .mj-table tr.mj-lent { background: #ececec; } .mj-table tr.mj-lent td { background: transparent; } }
