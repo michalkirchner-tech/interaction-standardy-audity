@@ -18,16 +18,18 @@ export async function renderUsers(app, me) {
     if (error) { box.innerHTML = `<div class="empty">Seznam se nepodařilo načíst: ${esc(error.message)}</div>`; return; }
     const { data: profs } = await supabase.from("profiles").select("*");
     const aud = new Map((profs || []).map(p => [p.id, p.is_auditor]));
+    const skl = new Map((profs || []).map(p => [p.id, p.sklad93]));
     const hasAud = (profs || []).some(p => "is_auditor" in p);
     box.innerHTML = `
       <p class="f-note">Ostré audity mohou ukládat a přepisovat jen auditoři (a admin), nulté audity kdokoli. Celkem ${data.length} uživatel${data.length === 1 ? "" : data.length < 5 ? "é" : "ů"}.</p>
       <div class="table-wrap"><table class="res-table">
-        <thead><tr><th>Jméno</th><th>E-mail</th><th>Role</th>${hasAud ? `<th title="Může ukládat a přepisovat ostré audity">Auditor</th>` : ""}<th>Registrace</th><th>Poslední přihlášení</th><th>Uložené audity</th><th></th></tr></thead>
+        <thead><tr><th>Jméno</th><th>E-mail</th><th>Role</th>${hasAud ? `<th title="Může ukládat a přepisovat ostré audity">Auditor</th>` : ""}<th title="Vidí sekci Sklad 93">Sklad 93</th><th>Registrace</th><th>Poslední přihlášení</th><th>Uložené audity</th><th></th></tr></thead>
         <tbody>${data.map(u => `<tr>
           <td><strong>${esc(u.full_name || "—")}</strong></td>
           <td>${esc(u.email)}</td>
           <td>${u.role === "admin" ? `<span class="badge-admin">Admin</span>` : "Uživatel"}</td>
           ${hasAud ? `<td>${u.role === "admin" ? `<span class="muted">ano (admin)</span>` : `<label class="aud-tg"><input type="checkbox" data-aud="${u.id}"${aud.get(u.id) ? " checked" : ""}> ${aud.get(u.id) ? "ano" : "ne"}</label>`}</td>` : ""}
+          <td>${u.role === "admin" ? `<span class="muted">ano (admin)</span>` : `<label class="aud-tg"><input type="checkbox" data-skl="${u.id}"${skl.get(u.id) ? " checked" : ""}> ${skl.get(u.id) ? "ano" : "ne"}</label>`}</td>
           <td class="td-date">${fmt(u.registered_at)}</td>
           <td class="td-date">${fmt(u.last_sign_in_at)}</td>
           <td>${u.audits}</td>
@@ -36,6 +38,12 @@ export async function renderUsers(app, me) {
     box.querySelectorAll("[data-aud]").forEach(c => c.onchange = async () => {
       c.disabled = true;
       const { data: r, error: e } = await supabase.from("profiles").update({ is_auditor: c.checked }).eq("id", c.dataset.aud).select("id");
+      if (e || !r?.length) { alert("Změna se nepodařila" + (e ? ": " + e.message : ".")); c.checked = !c.checked; }
+      c.disabled = false; c.parentElement.lastChild.textContent = c.checked ? " ano" : " ne";
+    });
+    box.querySelectorAll("[data-skl]").forEach(c => c.onchange = async () => {
+      c.disabled = true;
+      const { data: r, error: e } = await supabase.from("profiles").update({ sklad93: c.checked }).eq("id", c.dataset.skl).select("id");
       if (e || !r?.length) { alert("Změna se nepodařila" + (e ? ": " + e.message : ".")); c.checked = !c.checked; }
       c.disabled = false; c.parentElement.lastChild.textContent = c.checked ? " ano" : " ne";
     });

@@ -916,3 +916,18 @@ tr.nk-paid{background:#f4fbf5}
 .nk-net b{font-size:1.15rem}
 .ob-form label.nk-chk{display:flex;flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;background:#f4fbf5;border:1px solid #cfe9d5;border-radius:8px;padding:8px 10px}
 .ob-form label.nk-chk input{width:auto;margin-top:3px}
+
+/* Sklad 93 */
+.btn-sklad { border-color: #2e9e5b; color: #2e7d4f; }
+.sk-import { margin-bottom: 18px; }
+.sk-import .ob-h3 { margin: 0 0 10px; }
+.sk-import input[type=month], .sk-filters input { font: inherit; padding: 7px 10px; border: 1px solid var(--ia-light); border-radius: 8px; background: #fff; }
+.sk-file { cursor: pointer; display: inline-block; }
+.sk-hero { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.sk-hero .c-exp { color: #ff7b85; }
+.sk-filters input[type=search] { flex: 1; min-width: 220px; }
+.sk-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sk-table .sk-code { white-space: nowrap; font-variant-numeric: tabular-nums; color: #555; }
+.sk-table tr.sk-zero td { color: #999; }
+.sk-table tr.sk-neg td { background: #fff0f1; }
+.sk-table tfoot td { font-weight: 600; border-top: 2px solid #ddd; }
