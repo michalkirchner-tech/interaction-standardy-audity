@@ -1031,3 +1031,10 @@ tr.nk-paid{background:#f4fbf5}
   .mj-locin { min-width: 0; width: 100%; box-sizing: border-box; margin: 4px 0; }
   .brand-head-plain p { font-size: .9rem; }
 }
+/* Horní lišta v telefonu: tlačítka sekcí se zalomí, nic nepřetéká přes okraj */
+@media (max-width: 600px) {
+  .topbar { gap: 8px; }
+  .user-box { flex: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  .user-box .badge-admin { display: none; }
+  .btn-backup { padding: 6px 7px; }
+}
