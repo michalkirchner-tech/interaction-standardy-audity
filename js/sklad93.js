@@ -1,7 +1,7 @@
 // Sklad 93 – měsíční sjetiny stavu skladu z XLS (vidí admin a uživatelé s povoleným přístupem)
 import { supabase } from "./supabase.js?v=20261209b";
 import { readFirstSheet } from "./xlsx-read.js?v=20261123b";
-import { loadIssues, pendingMap, renderIssueForm, issuesListHtml, printIssue, deleteIssue, resolveWithSnapshot } from "./sklad93-vydejka.js?v=20261211b";
+import { loadIssues, pendingMap, renderIssueForm, issuesListHtml, printIssue, deleteIssue, resolveWithSnapshot } from "./sklad93-vydejka.js?v=20261211c";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];

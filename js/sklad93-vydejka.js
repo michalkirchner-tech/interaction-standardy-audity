@@ -62,7 +62,8 @@ export async function renderIssueForm(box, { profile, items, snap, issues, onDon
         <label class="sk-chip"><input type="radio" name="vSign" value="rucni" checked> Místo pro ruční podpis</label>
         <label class="sk-chip"><input type="radio" name="vSign" value="digitalni"> Digitálně podepsáno</label></div>
       <h4 class="sk-h4">Položky</h4>
-      <div class="sk-pick"><input type="search" id="vSearch" placeholder="Začněte psát číslo zboží nebo název…" autocomplete="off"><div id="vHits" class="sk-hits"></div></div>
+      <div class="sk-pick"><input type="search" id="vSearch" placeholder="Vyhledat podle čísla zboží nebo názvu…" autocomplete="off"><div id="vHits" class="sk-hits"></div></div>
+      <div class="sk-pick"><select id="vList"></select></div>
       <div id="vLines"></div>
       <div class="auth-msg" id="vMsg"></div>
       <button type="button" class="btn-save" id="vSave">Vytvořit výdejku a stáhnout PDF</button>
@@ -73,7 +74,19 @@ export async function renderIssueForm(box, { profile, items, snap, issues, onDon
   box.querySelectorAll("[name=vPurp]").forEach(r => r.onchange = () => { f.purpose = r.value; $("vDetailL").textContent = PV[r.value].detail; });
   $("vCancel").onclick = onCancel;
 
+  const addLine = code => {
+    const i = items.find(x => x.code === code); if (!i || f.lines.some(l => l.code === code)) return;
+    f.lines.push({ code: i.code, name: i.name, unit: i.unit || "KS", qty: avail.get(i.code) >= 1 ? 1 : avail.get(i.code) });
+    drawLines();
+  };
+  // rolovací seznam všeho zboží skladem (podle názvu)
+  const drawList = () => {
+    const opts = items.filter(i => avail.get(i.code) > EPS && !f.lines.some(l => l.code === i.code)).sort((a, b) => (a.name || "").localeCompare(b.name || "", "cs"));
+    $("vList").innerHTML = `<option value="">— nebo vyberte ze seznamu zboží skladem (${opts.length}) —</option>` +
+      opts.map(i => `<option value="${esc(i.code)}">${esc(i.name)} · ${esc(i.code)} · k dispozici ${qtyF(avail.get(i.code))} ${esc(i.unit)}</option>`).join("");
+  };
   const drawLines = () => {
+    drawList();
     $("vLines").innerHTML = !f.lines.length ? `<div class="empty">Zatím žádné položky – vyhledejte je výše.</div>` : `
       <div class="table-wrap"><table class="res-table sk-table"><thead><tr><th>Číslo zboží</th><th>Název</th><th class="num">K dispozici</th><th class="num">Vydat</th><th></th></tr></thead><tbody>
       ${f.lines.map((l, k) => `<tr><td class="sk-code">${esc(l.code)}</td><td>${esc(l.name)}</td><td class="num">${qtyF(avail.get(l.code))} ${esc(l.unit)}</td>
@@ -83,6 +96,7 @@ export async function renderIssueForm(box, { profile, items, snap, issues, onDon
     $("vLines").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { f.lines.splice(+b.dataset.rm, 1); drawLines(); });
   };
   drawLines();
+  $("vList").onchange = e => { if (e.target.value) addLine(e.target.value); };
   const search = $("vSearch"), hits = $("vHits");
   search.oninput = () => {
     const q = norm(search.value);
@@ -92,8 +106,7 @@ export async function renderIssueForm(box, { profile, items, snap, issues, onDon
       : `<div class="muted">Nic nenalezeno (nebo položka není skladem).</div>`;
     hits.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
       const i = items.find(x => x.code === b.dataset.add);
-      f.lines.push({ code: i.code, name: i.name, unit: i.unit || "KS", qty: avail.get(i.code) >= 1 ? 1 : avail.get(i.code) });
-      search.value = ""; hits.innerHTML = ""; drawLines(); search.focus();
+      addLine(i.code); search.value = ""; hits.innerHTML = ""; search.focus();
     });
   };
 

@@ -974,3 +974,4 @@ tr.nk-paid{background:#f4fbf5}
   #printExport .pv-sn { font-size: 9pt; margin-top: 4px; }
 }
 .sk-grid label[hidden] { display: none; }
+.sk-pick select { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--ia-light); border-radius: 8px; background: #fff; }
