@@ -2,7 +2,7 @@
 import { supabase, getProfile } from "./js/supabase.js?v=20261209b";
 import { exportPdf, exportXlsx } from "./js/export.js?v=20261209b";
 import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261209b";
-import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261211a";
+import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261211b";
 import { renderUsers } from "./js/users.js?v=20261211a";
 import { openGallery } from "./js/gallery.js?v=20261209b";
 import { openPreview } from "./js/preview.js?v=20261209b";
@@ -11,7 +11,7 @@ import { renderKpi } from "./js/kpi.js?v=20261209b";
 import { renderObrat } from "./js/obrat.js?v=20261207d";
 import { renderNaklady } from "./js/naklady.js?v=20261210c";
 import { renderStredisko } from "./js/stredisko.js?v=20261210c";
-import { renderSklad93 } from "./js/sklad93.js?v=20261211b";
+import { renderSklad93 } from "./js/sklad93.js?v=20261211d";
 import { renderParovani } from "./js/parovani.js?v=20261210a";
 import { PROGRAMS, renderTrainingHome, renderTrainingProgram, renderTrainingGroup } from "./js/training.js?v=20261204a";
 import { RESULT_BRANDS, NO_VALIDITY, arvalDefs, loadAudits, exportTable, latestPerCustomer, statusOf, dashboardHtml, detectBrand, prepareImport, saveAudit, deleteAudit, czDate, defaultFilter, custKey, loadInactive, markInactive, setInactive, stOf, esc as escR } from "./js/results.js?v=20261209b";
@@ -336,7 +336,7 @@ function route() {
   else if (id === "obrat" && profile.role === "admin") renderObrat(app);
   else if (id === "stredisko" && profile.role === "admin") renderStredisko(app);
   else if (id === "naklady" && profile.role === "admin") renderNaklady(app);
-  else if (id === "sklad93" && canSklad()) renderSklad93(app);
+  else if (id === "sklad93" && canSklad()) renderSklad93(app, profile);
   else if (id === "parovani" && profile.role === "admin") renderParovani(app);
   else if (id === "vysledky") renderResultsHome();
   else if (id === "multibrand") renderMultibrand(app);

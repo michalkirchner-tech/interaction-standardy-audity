@@ -1,12 +1,14 @@
 // Sklad 93 – měsíční sjetiny stavu skladu z XLS (vidí admin a uživatelé s povoleným přístupem)
 import { supabase } from "./supabase.js?v=20261209b";
 import { readFirstSheet } from "./xlsx-read.js?v=20261123b";
+import { loadIssues, pendingMap, renderIssueForm, issuesListHtml, printIssue, deleteIssue, resolveWithSnapshot } from "./sklad93-vydejka.js?v=20261211b";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
 const monthName = p => { const [y, m] = String(p).split("-"); return `${MONTHS[+m - 1]} ${y}`; };
 const qtyF = v => Number(v || 0).toLocaleString("cs-CZ", { maximumFractionDigits: 3 });
 const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+const pol = n => `${n} ${n === 1 ? "položka" : n < 5 ? "položky" : "položek"}`;
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 // Sloupce ve sjetině (hledají se podle názvu v záhlaví, ne podle pozice)
@@ -14,9 +16,10 @@ const COLS = {
   code: ["cislo"], name: ["popis"], qty: ["zasoby"], unit: ["zakladni merna jednotka"],
 };
 
-let snaps = [], cur = null, items = [], filt = { q: "", only: "stock", sort: "code" };
+let snaps = [], cur = null, items = [], issues = [], profile = null, view = "stock", filt = { q: "", only: "stock", sort: "code" };
 
-export async function renderSklad93(app) {
+export async function renderSklad93(app, prof) {
+  profile = prof;
   document.title = "Sklad 93 | INTERACTION";
   app.innerHTML = `
     <section class="brand-page wide-page ob-page sk-page">
@@ -31,9 +34,16 @@ export async function renderSklad93(app) {
         </div>
         <div id="skImportOut"></div>
       </div>
+      <div class="sk-tabs" id="skTabs">
+        <button type="button" data-view="stock">Stav skladu</button>
+        <button type="button" data-view="issues">Výdejky</button>
+        <button type="button" class="btn-save sk-new" id="skNew">+ Nová výdejka</button>
+      </div>
       <div id="skBox"><div class="empty">Načítám…</div></div>
     </section>`;
   document.getElementById("skFile").onchange = e => handleFile(e.target.files[0]);
+  document.querySelectorAll("#skTabs [data-view]").forEach(b => b.onclick = () => { view = b.dataset.view; if (view === "stock" && cur?.id !== snaps[0]?.id && snaps.length) { cur = snaps[0]; loadItems(); } else draw(); });
+  document.getElementById("skNew").onclick = openForm;
   await loadSnaps();
 }
 
@@ -42,7 +52,8 @@ async function loadSnaps(pick) {
   const { data, error } = await supabase.from("sklad93_snapshots").select("*").order("period", { ascending: false });
   if (error) { box.innerHTML = `<div class="empty">Chyba načtení: ${esc(error.message)}</div>`; return; }
   snaps = data;
-  if (!snaps.length) { box.innerHTML = `<div class="empty">Zatím není nahraná žádná sjetina. Nahrajte první soubor .xlsx výše.</div>`; return; }
+  try { issues = await loadIssues(); } catch (e) { issues = []; }
+  if (!snaps.length) { cur = null; draw(); return; }
   cur = snaps.find(s => s.id === pick) || snaps.find(s => s.id === cur?.id) || snaps[0];
   await loadItems();
 }
@@ -62,6 +73,11 @@ async function loadItems() {
 
 function draw() {
   const box = document.getElementById("skBox"); if (!box) return;
+  document.querySelectorAll("#skTabs [data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "issues") return drawIssues(box);
+  if (!snaps.length || !cur) { box.innerHTML = `<div class="empty">Zatím není nahraná žádná sjetina. Nahrajte první soubor .xlsx výše.</div>`; return; }
+  const pm = cur.id === snaps[0].id ? pendingMap(issues) : new Map();
+  const pendCodes = items.filter(i => pm.has(i.code)).length;
   const inStock = items.filter(i => Number(i.qty) > 0);
   const neg = items.filter(i => Number(i.qty) < 0);
   box.innerHTML = `
@@ -72,6 +88,7 @@ function draw() {
     </div>
     <div class="ob-hero sk-hero">
       <div><div class="ob-hl">Položek skladem</div><div class="ob-hv">${inStock.length}</div><div class="ob-hp">z ${items.length} řádků ve sjetině</div></div>
+      ${pendCodes ? `<div><div class="ob-hl">Ve výdejkách</div><div class="ob-hv">${pendCodes}</div><div class="ob-hp">položek čeká na potvrzení novou sjetinou</div></div>` : ""}
       ${neg.length ? `<div><div class="ob-hl">Záporný stav</div><div class="ob-hv c-exp">${neg.length}</div><div class="ob-hp">položky k prověření</div></div>` : ""}
     </div>
     <div class="ob-top sk-filters">
@@ -102,6 +119,8 @@ function draw() {
 function drawList() {
   const el = document.getElementById("skList"); if (!el) return;
   const q = norm(filt.q);
+  const pm = cur.id === snaps[0].id ? pendingMap(issues) : new Map(), showP = pm.size > 0;
+  const psum = code => (pm.get(code) || []).reduce((t, x) => t + x.qty, 0);
   let rows = items.filter(i => filt.only === "all" ? true : filt.only === "stock" ? Number(i.qty) > 0 : Number(i.qty) <= 0);
   if (q) rows = rows.filter(i => norm(i.code + " " + i.name).includes(q));
   const cmp = { code: (a, b) => a.code.localeCompare(b.code, "cs", { numeric: true }), name: (a, b) => (a.name || "").localeCompare(b.name || "", "cs"),
@@ -109,12 +128,12 @@ function drawList() {
   rows.sort(cmp);
   el.innerHTML = !rows.length ? `<div class="empty">Žádné položky neodpovídají filtru.</div>` : `
     <div class="table-wrap"><table class="res-table sk-table">
-      <thead><tr><th>Číslo zboží</th><th>Název</th><th class="num">Zásoba</th></tr></thead>
+      <thead><tr><th>Číslo zboží</th><th>Název</th><th class="num">Zásoba</th>${showP ? `<th>Ve výdejce</th><th class="num">Zbývá</th>` : ""}</tr></thead>
       <tbody>${rows.map(i => `<tr class="${Number(i.qty) < 0 ? "sk-neg" : Number(i.qty) === 0 ? "sk-zero" : ""}">
         <td class="sk-code">${esc(i.code)}</td><td>${esc(i.name)}</td>
-        <td class="num"><b>${qtyF(i.qty)}</b></td></tr>`).join("")}
+        <td class="num"><b>${qtyF(i.qty)}</b></td>${showP ? (pm.has(i.code) ? `<td class="sk-inis">${pm.get(i.code).map(x => `<span class="sk-badge sk-b-wait">−${qtyF(x.qty)} · ${esc(x.number)}</span>`).join(" ")}</td><td class="num"><b>${qtyF(Number(i.qty) - psum(i.code))}</b></td>` : `<td></td><td class="num">${qtyF(i.qty)}</td>`) : ""}</tr>`).join("")}
       </tbody>
-      <tfoot><tr><td colspan="3">Zobrazeno ${rows.length} položek</td></tr></tfoot>
+      <tfoot><tr><td colspan="${showP ? 5 : 3}">Zobrazeno ${rows.length} položek</td></tr></tfoot>
     </table></div>`;
 }
 
@@ -169,9 +188,42 @@ async function handleFile(file) {
         const { error: e2 } = await supabase.from("sklad93_items").insert(parsed.items.slice(i, i + 500).map(it => ({ ...it, snapshot_id: snap.id })));
         if (e2) { await supabase.from("sklad93_snapshots").delete().eq("id", snap.id); throw e2; }
       }
-      out.innerHTML = `<p class="ob-ok">✓ Sjetina za ${monthName(period)} uložena (${parsed.items.length} řádků).</p>`;
+      const all = [...snaps.filter(s => s.id !== exists?.id), snap];
+      let rs = null;
+      try { rs = await resolveWithSnapshot(snap, all); } catch (e2) { rs = { err: e2.message }; }
+      out.innerHTML = `<p class="ob-ok">✓ Sjetina za ${monthName(period)} uložena (${parsed.items.length} řádků).</p>
+        ${rs?.err ? `<p class="c-exp">Kontrola výdejek se nepodařila: ${esc(rs.err)}</p>`
+          : rs?.resolved || rs?.pending ? `<p>Výdejky: ${rs.resolved ? `potvrzeno sjetinou <b class="ob-ok">${pol(rs.resolved)}</b> (označení „ve výdejce“ zmizelo)` : "sjetina zatím nepotvrdila žádnou položku"}${rs.pending ? ` · dál čeká <b class="c-soon">${pol(rs.pending)}</b> – v nové sjetině ještě není odečteno celé množství z výdejky` : ""}.</p>` : ""}`;
       document.getElementById("skFile").value = "";
+      view = "stock"; cur = null;
       await loadSnaps(snap.id);
     } catch (err) { out.innerHTML = `<p class="c-exp">Uložení se nepodařilo: ${esc(err.message)}</p>`; }
   };
+}
+
+// ---------- Výdejky ----------
+function openForm() {
+  const box = document.getElementById("skBox");
+  if (!snaps.length) { alert("Nejdřív nahrajte sjetinu skladu – výdejka z ní vychází."); return; }
+  view = "form";
+  document.querySelectorAll("#skTabs [data-view]").forEach(b => b.classList.remove("active"));
+  const go = async () => {
+    if (cur.id !== snaps[0].id) { cur = snaps[0]; await loadItems(); }
+    renderIssueForm(box, { profile, items, snap: snaps[0], issues,
+      onDone: async () => { view = "issues"; issues = await loadIssues(); draw(); },
+      onCancel: () => { view = "stock"; draw(); } });
+  };
+  go();
+}
+
+function drawIssues(box) {
+  const pend = issues.filter(is => is.items.some(i => !i.resolved_at)).length;
+  box.innerHTML = `<p class="f-note">${issues.length} ${issues.length === 1 ? "výdejka" : issues.length > 1 && issues.length < 5 ? "výdejky" : "výdejek"}${pend ? ` · <b class="c-soon">${pend} čeká na potvrzení novou sjetinou</b>` : ""}. Výdejku lze smazat jen do doby, než ji potvrdí sjetina – materiál se pak vrátí do „k dispozici“.</p>
+    ${issuesListHtml(issues, snaps)}`;
+  box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => printIssue(issues.find(i => i.id === b.dataset.pdf)));
+  box.querySelectorAll("[data-delis]").forEach(b => b.onclick = async () => {
+    const is = issues.find(i => i.id === b.dataset.delis);
+    if (!confirm(`Smazat výdejku ${is.number}?\n\nMateriál z ní se vrátí do stavu „k dispozici“. Číslo výdejky se už znovu nepoužije, pokud nejde o poslední výdejku roku.`)) return;
+    try { await deleteIssue(is.id); issues = await loadIssues(); draw(); } catch (e) { alert("Smazání se nepodařilo: " + e.message); }
+  });
 }
