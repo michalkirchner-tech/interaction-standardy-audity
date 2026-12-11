@@ -1,0 +1,181 @@
+// Majetek – evidence svěřených předmětů po sekcích: inv. číslo, popis, výrobní číslo, umístění (lze upravit) a fotka
+import { supabase } from "./supabase.js?v=20261209b";
+
+const BUCKET = "asset-photos";
+const MAX_SIDE = 1200, QUALITY = 0.6, THUMB = 96, THUMB_Q = 0.55;
+export const SECTIONS = [
+  { id: "kirchner", name: "Majetek Michal Kirchner", icon: "👤" },
+  { id: "trachta", name: "Majetek Karel Trachta", icon: "👤" },
+  { id: "brand", name: "Majetek kancelář Brand", icon: "🏢" },
+  { id: "vps-karosarna", name: "Majetek VPS karosárna", icon: "🔧" },
+  { id: "vps-ucebna", name: "Majetek VPS učebna", icon: "🎓" },
+];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+const pocet = n => `${n} ${n === 1 ? "položka" : n > 1 && n < 5 ? "položky" : "položek"}`;
+
+// ---------- Rozcestník sekcí ----------
+export async function renderMajetekHome(app, attachTilt) {
+  document.title = "Majetek | INTERACTION";
+  app.innerHTML = `
+    <section class="hero"><h1>Majetek</h1><p>Evidence svěřených předmětů – vyberte sekci</p></section>
+    <section class="grid grid-3 mj-grid">${SECTIONS.map(s => `
+      <a class="tile mj-tile" href="#majetek-${s.id}">
+        <span class="mj-ico">${s.icon}</span>
+        <span class="tile-name">${esc(s.name)}</span>
+        <span class="tile-stats" data-mj="${s.id}">načítám…</span>
+      </a>`).join("")}</section>`;
+  if (attachTilt) app.querySelectorAll(".tile").forEach(attachTilt);
+  const { data, error } = await supabase.from("assets").select("section,photo_path");
+  for (const s of SECTIONS) {
+    const el = app.querySelector(`[data-mj="${s.id}"]`); if (!el) continue;
+    if (error) { el.textContent = "chyba načtení"; continue; }
+    const own = data.filter(r => r.section === s.id), ph = own.filter(r => r.photo_path).length;
+    el.innerHTML = own.length ? `${pocet(own.length)}${ph ? ` · ${ph} s fotkou` : ""}` : "zatím bez položek";
+  }
+}
+
+// ---------- Sekce ----------
+let rows = [], sec = null, q = "";
+export async function renderMajetekSection(app, s) {
+  sec = s; q = "";
+  document.title = `${s.name} | INTERACTION`;
+  app.innerHTML = `
+    <section class="brand-page wide-page">
+      <a class="back" href="#majetek">← Zpět na majetek</a>
+      <div class="brand-head brand-head-plain"><div><h2>${esc(s.name)}</h2>
+        <p>Umístění upravíte kliknutím na ✎. Fotku pořídíte ikonou 📷 (nebo vložíte ze souboru 🖼); kliknutím na náhled se zvětší.</p></div></div>
+      <div class="ob-top"><input id="mjQ" class="mj-search" type="search" placeholder="Hledat inv. číslo, popis, výrobní číslo, umístění…"></div>
+      <div id="mjBox"><div class="empty">Načítám…</div></div>
+    </section>`;
+  document.getElementById("mjQ").oninput = e => { q = e.target.value; draw(); };
+  await load();
+}
+
+async function load() {
+  const { data, error } = await supabase.from("assets").select("*").eq("section", sec.id).order("inv_no");
+  const box = document.getElementById("mjBox"); if (!box) return;
+  if (error) { box.innerHTML = `<div class="empty">Chyba načtení: ${esc(error.message)}</div>`; return; }
+  rows = data; draw();
+}
+
+function draw() {
+  const box = document.getElementById("mjBox"); if (!box) return;
+  if (!rows.length) { box.innerHTML = `<div class="empty">V této sekci zatím nejsou žádné položky.</div>`; return; }
+  const nq = norm(q);
+  const list = nq ? rows.filter(r => norm([r.inv_no, r.description, r.serial, r.location].join(" ")).includes(nq)) : rows;
+  const locs = [...new Set(rows.map(r => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs"));
+  box.innerHTML = `
+    <p class="f-note">${pocet(rows.length)}${nq ? ` · zobrazeno ${list.length}` : ""} · ${rows.filter(r => r.photo_path).length} s fotkou</p>
+    <datalist id="mjLocs">${locs.map(l => `<option value="${esc(l)}">`).join("")}</datalist>
+    <div class="table-wrap"><table class="res-table mj-table">
+      <thead><tr><th>Foto</th><th>Inv. číslo</th><th>Popis</th><th>Výrobní číslo</th><th>Umístění</th></tr></thead>
+      <tbody>${list.map(r => `<tr data-id="${r.id}">
+        <td class="mj-ph">${r.photo_thumb
+          ? `<button type="button" class="mj-thumb" data-view="${r.id}" title="Zvětšit fotku"><img src="${esc(r.photo_thumb)}" alt="Fotka ${esc(r.inv_no)}"></button>`
+          : `<button type="button" class="mj-cam" data-cam="${r.id}" title="Vyfotit">📷</button><button type="button" class="mj-cam mj-gal" data-gal="${r.id}" title="Vložit fotku ze souboru / galerie">🖼</button>`}</td>
+        <td class="mj-inv">${esc(r.inv_no)}</td>
+        <td>${esc(r.description)}</td>
+        <td class="mj-sn">${esc(r.serial || "")}</td>
+        <td class="mj-loc"><span>${r.location ? esc(r.location) : `<span class="muted">neuvedeno</span>`}</span> <button type="button" class="mj-edit" data-edit="${r.id}" title="Upravit umístění">✎</button></td>
+      </tr>`).join("")}</tbody></table></div>`;
+  box.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => pickPhoto(b.dataset.cam, false));
+  box.querySelectorAll("[data-gal]").forEach(b => b.onclick = () => pickPhoto(b.dataset.gal, true));
+  box.querySelectorAll("[data-view]").forEach(b => b.onclick = () => viewPhoto(rows.find(r => r.id === b.dataset.view)));
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editLoc(b.closest("td"), rows.find(r => r.id === b.dataset.edit)));
+}
+
+function editLoc(td, r) {
+  td.innerHTML = `<input class="mj-locin" list="mjLocs" value="${esc(r.location || "")}" placeholder="Umístění"><button type="button" class="btn-save mj-ok">Uložit</button><button type="button" class="btn-logout mj-no">Zrušit</button>`;
+  const inp = td.querySelector("input"); inp.focus(); inp.select();
+  const save = async () => {
+    const v = inp.value.trim() || null;
+    if (v === (r.location || null)) { draw(); return; }
+    td.querySelectorAll("button,input").forEach(x => x.disabled = true);
+    const { error } = await supabase.from("assets").update({ location: v, updated_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) { alert("Uložení se nepodařilo: " + error.message); draw(); return; }
+    r.location = v; draw();
+  };
+  td.querySelector(".mj-ok").onclick = save;
+  td.querySelector(".mj-no").onclick = draw;
+  inp.onkeydown = e => { if (e.key === "Enter") save(); if (e.key === "Escape") draw(); };
+}
+
+// ---------- Fotky ----------
+// Políčka pro výběr fotky jsou trvale v dokumentu (mimo tabulku) – iPhone jinak fotku po překreslení nevrátí.
+const mkPicker = cam => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; if (cam) i.setAttribute("capture", "environment");
+  i.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0"; i.tabIndex = -1; i.setAttribute("aria-hidden", "true"); document.body.appendChild(i); return i; };
+let camPick = null, galPick = null, target = null;
+function pickPhoto(id, fromGallery) {
+  if (!camPick) { camPick = mkPicker(true); galPick = mkPicker(false);
+    [camPick, galPick].forEach(p => p.addEventListener("change", () => { const f = p.files?.[0]; p.value = ""; usePhoto(f, p === galPick); })); }
+  target = id;
+  const p = fromGallery ? galPick : camPick; p.value = ""; p.click();
+}
+function loadImg(file) {
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(u); res(img); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Fotku se nepodařilo přečíst.")); }; img.src = u; });
+}
+async function shrink(file) {
+  const img = await loadImg(file), w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", QUALITY));
+  const t = document.createElement("canvas"); t.width = t.height = THUMB; const s = Math.min(w, h);
+  t.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, THUMB, THUMB);
+  return { blob, thumb: t.toDataURL("image/jpeg", THUMB_Q) };
+}
+async function usePhoto(file, fromGallery) {
+  const id = target; target = null;
+  const r = rows.find(x => x.id === id);
+  if (!file || !r) return;
+  if (file.type && !file.type.startsWith("image/")) { alert("Vybraný soubor není obrázek."); return; }
+  const cell = document.querySelector(`tr[data-id="${id}"] .mj-ph`); if (cell) cell.innerHTML = `<span class="muted">nahrávám…</span>`;
+  try {
+    const shot = await shrink(file);
+    const path = `${r.section}/${slug(r.inv_no)}-${Date.now()}.jpg`;
+    const { error: e1 } = await supabase.storage.from(BUCKET).upload(path, shot.blob, { contentType: "image/jpeg" });
+    if (e1) throw e1;
+    const at = fromGallery && file.lastModified ? new Date(file.lastModified) : new Date();
+    const { error: e2 } = await supabase.from("assets").update({ photo_path: path, photo_thumb: shot.thumb, photo_at: at.toISOString(), updated_at: new Date().toISOString() }).eq("id", id);
+    if (e2) { supabase.storage.from(BUCKET).remove([path]).catch(() => {}); throw e2; }
+    if (r.photo_path) supabase.storage.from(BUCKET).remove([r.photo_path]).catch(() => {});
+    Object.assign(r, { photo_path: path, photo_thumb: shot.thumb, photo_at: at.toISOString() });
+  } catch (e) {
+    alert(/heic|heif/i.test(file.name + file.type) ? "Fotku ve formátu HEIC (iPhone) tento prohlížeč neumí otevřít. Vložte ji přímo z telefonu, nebo ji uložte jako JPG." : "Fotku se nepodařilo uložit: " + e.message);
+  }
+  draw();
+}
+
+function viewPhoto(r) {
+  const back = document.createElement("div");
+  back.className = "mjv-back";
+  back.innerHTML = `<div class="mjv-box" role="dialog" aria-modal="true">
+    <div class="mjv-head"><strong>${esc(r.inv_no)} · ${esc(r.description)}</strong><button type="button" class="mjv-x" aria-label="Zavřít">×</button></div>
+    <div class="mjv-img"><img alt="Fotka" src="${esc(r.photo_thumb)}"><span class="mjv-load">Načítám fotku…</span></div>
+    <div class="mjv-meta">${r.photo_at ? "Pořízeno " + new Date(r.photo_at).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" }) : ""}</div>
+    <div class="mjv-act"><button type="button" data-a="cam">📷 Vyfotit znovu</button><button type="button" data-a="gal">🖼 Vložit jinou fotku</button><button type="button" data-a="del" class="red">Smazat fotku</button><button type="button" data-a="close" class="ghost">Zavřít</button></div></div>`;
+  const close = () => { back.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("mousedown", e => { if (e.target === back) close(); });
+  back.querySelector(".mjv-x").onclick = close;
+  back.querySelector('[data-a="close"]').onclick = close;
+  back.querySelector('[data-a="cam"]').onclick = () => { close(); pickPhoto(r.id, false); };
+  back.querySelector('[data-a="gal"]').onclick = () => { close(); pickPhoto(r.id, true); };
+  back.querySelector('[data-a="del"]').onclick = async () => {
+    if (!confirm(`Smazat fotku u položky ${r.inv_no}?`)) return;
+    const { error } = await supabase.from("assets").update({ photo_path: null, photo_thumb: null, photo_at: null, updated_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) return alert("Smazání se nepodařilo: " + error.message);
+    supabase.storage.from(BUCKET).remove([r.photo_path]).catch(() => {});
+    Object.assign(r, { photo_path: null, photo_thumb: null, photo_at: null });
+    close(); draw();
+  };
+  document.body.appendChild(back);
+  const img = back.querySelector("img"), ld = back.querySelector(".mjv-load");
+  supabase.storage.from(BUCKET).createSignedUrl(r.photo_path, 600).then(({ data, error }) => {
+    if (error || !data) { ld.textContent = "Velkou fotku se nepodařilo načíst (zobrazen náhled)."; return; }
+    img.onload = () => ld.remove(); img.src = data.signedUrl;
+  });
+}
