@@ -38,6 +38,9 @@ export function openDisposalForm(panel, { sec, rows: all, onDone, mode = "vyraze
       <label>Navrhuje<select id="dProp">${PROPOSERS.map(p => `<option>${p}</option>`).join("")}<option value="@other">Jiné…</option></select></label>
       <label id="dPropOL" hidden>Jméno navrhovatele<input id="dPropO"></label>
     </div>
+    <div class="sk-purp"><b>Fotky v PDF:</b>
+      <label class="sk-chip"><input type="radio" name="dPh" value="1" checked> S fotkami</label>
+      <label class="sk-chip"><input type="radio" name="dPh" value="0"> Bez fotek</label></div>
     <label class="sk-detail">Členové vyřazovací komise<textarea id="dCom" rows="3" placeholder="Jména členů komise, každé na nový řádek"></textarea></label>
     <div class="auth-msg" id="dMsg"></div>
     <button type="button" class="btn-save" id="dSave">${navrh ? "Uložit návrh a vytvořit PDF" : "Vyřadit a vytvořit protokol (PDF)"}</button> <button type="button" class="btn-logout" id="dCancel">Zrušit</button>
@@ -72,7 +75,7 @@ export function openDisposalForm(panel, { sec, rows: all, onDone, mode = "vyraze
     try {
       const d = await (navrh ? saveProposal : saveDisposal)(sec, {
         disposal_date: $("dDate").value, reason: panel.querySelector("[name=dReason]:checked").value,
-        note: $("dNote").value.trim() || null, proposer, committee: $("dCom").value.trim() || null,
+        note: $("dNote").value.trim() || null, proposer, with_photos: panel.querySelector("[name=dPh]:checked").value === "1", committee: $("dCom").value.trim() || null,
         items: its.map(r => ({ id: r.id, inv_no: r.inv_no, description: r.description, serial: r.serial, location: r.location, photo_path: r.photo_path, photo_thumb: r.photo_thumb })),
       });
       await printDisposal(d, sec);
@@ -134,9 +137,11 @@ async function photoData(path, thumb) {
     return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(thumb || null); f.readAsDataURL(blob); });
   } catch { return thumb || null; }
 }
-export async function printDisposal(d, sec) {
+// withPhotos: true/false = volba při stažení, jinak podle volby uložené u protokolu
+export async function printDisposal(d, sec, withPhotos) {
   const isN = d.status === "navrh";
-  const imgs = await Promise.all(d.items.map(i => photoData(i.photo_path, i.photo_thumb)));
+  const ph = withPhotos ?? (d.with_photos !== false);
+  const imgs = ph ? await Promise.all(d.items.map(i => photoData(i.photo_path, i.photo_thumb))) : [];
   await Promise.all(imgs.filter(Boolean).map(src => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); }));
   const members = String(d.committee || "").split(/\n|,|;/).map(s => s.trim()).filter(Boolean);
   const sig = (label, name) => `<div class="pd-sig"><div class="pv-line"></div><div class="pd-sn"><b>${esc(name || "")}</b>${label ? ` <span>(${label})</span>` : ""}</div></div>`;
@@ -149,8 +154,8 @@ export async function printDisposal(d, sec) {
       ${d.note ? `<tr><th>Doplňující popis</th><td colspan="3" class="pd-note">${esc(d.note).replace(/\n/g, "<br>")}</td></tr>` : ""}
     </table>
     <h2 class="px-h2">${isN ? "Vybavení navržené k vyřazení" : "Vyřazované vybavení"} (${pol(d.items.length)})</h2>
-    <table class="px-table pd-items"><thead><tr><th style="width:24px">#</th><th style="width:110px">Obrázek</th><th>Inv. číslo</th><th>Popis</th><th>Výrobní číslo</th></tr></thead><tbody>
-    ${d.items.map((it, k) => `<tr><td>${k + 1}</td><td>${imgs[k] ? `<img class="pd-img" src="${imgs[k]}" alt="">` : `<span class="pd-noimg">bez fotky</span>`}</td>
+    <table class="px-table pd-items"><thead><tr><th style="width:24px">#</th>${ph ? `<th style="width:110px">Obrázek</th>` : ""}<th>Inv. číslo</th><th>Popis</th><th>Výrobní číslo</th></tr></thead><tbody>
+    ${d.items.map((it, k) => `<tr><td>${k + 1}</td>${ph ? `<td>${imgs[k] ? `<img class="pd-img" src="${imgs[k]}" alt="">` : `<span class="pd-noimg">bez fotky</span>`}</td>` : ""}
       <td><b>${esc(it.inv_no)}</b></td><td>${esc(it.description)}</td><td>${esc(it.serial || "—")}</td></tr>`).join("")}
     </tbody></table>
     <h2 class="px-h2">Podpisy</h2>
@@ -165,7 +170,7 @@ export function disposalsHtml(all) {
   return `<div class="mj-wrap"><table class="res-table mj-dtable"><thead><tr><th>Protokol</th><th>Datum</th><th>Důvod</th><th>Navrhuje</th><th>Vybavení</th><th></th></tr></thead><tbody>
   ${list.map(d => `<tr><td><b>${esc(d.number)}</b></td><td>${czDate(d.disposal_date)}</td><td>${esc(RN[d.reason] || d.reason)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ""}</td>
     <td>${esc(d.proposer)}</td><td>${d.items.map(i => `<div>${esc(i.inv_no)} · ${esc(i.description)}</div>`).join("")}</td>
-    <td><button type="button" class="btn-logout" data-dpdf="${d.id}">PDF</button></td></tr>`).join("")}</tbody></table></div>`;
+    <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="1">PDF s fotkami</button><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="0">PDF bez fotek</button></td></tr>`).join("")}</tbody></table></div>`;
 }
 
 export function proposalsHtml(all) {
@@ -174,5 +179,5 @@ export function proposalsHtml(all) {
   return `<div class="mj-wrap"><table class="res-table mj-dtable"><thead><tr><th>Návrh</th><th>Datum</th><th>Důvod</th><th>Navrhuje</th><th>Vybavení</th><th></th></tr></thead><tbody>
   ${list.map(d => `<tr><td><b>${esc(d.proposal_number)}</b></td><td>${czDate(d.proposed_on)}</td><td>${esc(RN[d.reason] || d.reason)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ""}</td>
     <td>${esc(d.proposer)}</td><td>${d.items.map(i => `<div>${esc(i.inv_no)} · ${esc(i.description)}</div>`).join("")}</td>
-    <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}">PDF</button><button type="button" class="btn-save" data-approve="${d.id}">✓ Schválit a vyřadit</button><button type="button" class="btn-del" data-cancelp="${d.id}">Zrušit návrh</button></td></tr>`).join("")}</tbody></table></div>`;
+    <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="1">PDF s fotkami</button><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="0">PDF bez fotek</button><button type="button" class="btn-save" data-approve="${d.id}">✓ Schválit a vyřadit</button><button type="button" class="btn-del" data-cancelp="${d.id}">Zrušit návrh</button></td></tr>`).join("")}</tbody></table></div>`;
 }

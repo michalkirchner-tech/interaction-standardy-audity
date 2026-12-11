@@ -1,6 +1,6 @@
 // Majetek – evidence svěřených předmětů po sekcích: inv. číslo, popis, výrobní číslo, umístění (lze upravit) a fotka
 import { supabase } from "./supabase.js?v=20261209b";
-import { openDisposalForm, disposalsHtml, proposalsHtml, printDisposal, approveProposal, cancelProposal } from "./majetek-vyrazeni.js?v=20261211b";
+import { openDisposalForm, disposalsHtml, proposalsHtml, printDisposal, approveProposal, cancelProposal } from "./majetek-vyrazeni.js?v=20261211c";
 
 const BUCKET = "asset-photos";
 const MAX_SIDE = 1200, QUALITY = 0.6, THUMB = 96, THUMB_Q = 0.55;
@@ -229,7 +229,7 @@ function showProposals() {
   panel.innerHTML = `<div class="res-card mj-form"><h3 class="ob-h3">Návrhy na vyřazení – ${esc(sec.name)}</h3>
     <p class="f-note">Po schválení se z návrhu stane vyřazovací protokol (nové číslo V/…), položky zmizí z majetku a zůstanou v historii vyřazených.</p>
     ${proposalsHtml(disposals)}<button type="button" class="btn-logout" id="plClose">Zavřít</button></div>`;
-  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec));
+  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec, b.dataset.ph === "1"));
   panel.querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
     const d = disposals.find(x => x.id === b.dataset.approve);
     if (!confirm(`Schválit návrh ${d.proposal_number} a vyřadit ${pocet(d.items.length)}?\n\nPoložky zmizí z majetku a vytvoří se vyřazovací protokol (PDF).`)) return;
@@ -250,7 +250,7 @@ function showDisposals() {
   const panel = document.getElementById("mjPanel");
   panel.innerHTML = `<div class="res-card mj-form"><h3 class="ob-h3">Vyřazený majetek – ${esc(sec.name)}</h3>${disposalsHtml(disposals)}
     <button type="button" class="btn-logout" id="dlClose">Zavřít</button></div>`;
-  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec));
+  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec, b.dataset.ph === "1"));
   document.getElementById("dlClose").onclick = () => { panel.innerHTML = ""; };
   panel.scrollIntoView({ block: "start", behavior: "smooth" });
 }
