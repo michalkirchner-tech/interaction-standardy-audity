@@ -1,5 +1,6 @@
 // Majetek – evidence svěřených předmětů po sekcích: inv. číslo, popis, výrobní číslo, umístění (lze upravit) a fotka
 import { supabase } from "./supabase.js?v=20261209b";
+import { openDisposalForm, disposalsHtml, printDisposal } from "./majetek-vyrazeni.js?v=20261211a";
 
 const BUCKET = "asset-photos";
 const MAX_SIDE = 1200, QUALITY = 0.6, THUMB = 96, THUMB_Q = 0.55;
@@ -27,7 +28,7 @@ export async function renderMajetekHome(app, attachTilt) {
         <span class="tile-stats" data-mj="${s.id}">načítám…</span>
       </a>`).join("")}</section>`;
   if (attachTilt) app.querySelectorAll(".tile").forEach(attachTilt);
-  const { data, error } = await supabase.from("assets").select("section,photo_path");
+  const { data, error } = await supabase.from("assets").select("section,photo_path").is("disposed_at", null);
   for (const s of SECTIONS) {
     const el = app.querySelector(`[data-mj="${s.id}"]`); if (!el) continue;
     if (error) { el.textContent = "chyba načtení"; continue; }
@@ -37,7 +38,7 @@ export async function renderMajetekHome(app, attachTilt) {
 }
 
 // ---------- Sekce ----------
-let rows = [], sec = null, q = "";
+let rows = [], sec = null, q = "", disposals = [];
 // Pozice v seznamu se pamatuje (telefon při focení někdy aplikaci znovu načte – pak se vrátíme na stejné místo)
 const POS_KEY = "ia-mj-pos";
 const getPos = () => { try { return JSON.parse(sessionStorage.getItem(POS_KEY) || "null"); } catch { return null; } };
@@ -55,11 +56,20 @@ export async function renderMajetekSection(app, s) {
       <a class="back" href="#majetek">← Zpět na majetek</a>
       <div class="brand-head brand-head-plain"><div><h2>${esc(s.name)}</h2>
         <p>Umístění upravíte kliknutím na ✎. Fotku pořídíte ikonou 📷 (nebo vložíte ze souboru 🖼); kliknutím na náhled se zvětší.</p></div></div>
+      <div class="mj-actions">
+        <button type="button" class="btn-save" id="mjAdd">+ Přidat majetek</button>
+        <button type="button" class="btn-logout mj-rm" id="mjRemove">− Odebrat z majetku</button>
+        <button type="button" class="btn-logout" id="mjDispList">📄 Vyřazený majetek <span id="mjDispN"></span></button>
+      </div>
+      <div id="mjPanel"></div>
       <div class="ob-top"><input id="mjQ" class="mj-search" type="search" placeholder="Hledat inv. číslo, popis, výrobní číslo, umístění…" value="${esc(q)}"></div>
       <div id="mjNote"></div>
       <div id="mjBox"><div class="empty">Načítám…</div></div>
     </section>`;
   document.getElementById("mjQ").oninput = e => { q = e.target.value; draw(); setPos(); };
+  document.getElementById("mjAdd").onclick = openAddForm;
+  document.getElementById("mjRemove").onclick = () => openDisposalForm(document.getElementById("mjPanel"), { sec, rows, onDone: async () => { await load(); showDisposals(); } });
+  document.getElementById("mjDispList").onclick = showDisposals;
   await load();
   if (back) {
     scrollTo(0, back.y || 0);
@@ -76,9 +86,14 @@ export async function renderMajetekSection(app, s) {
 }
 
 async function load() {
-  const { data, error } = await supabase.from("assets").select("*").eq("section", sec.id).order("inv_no");
+  const [{ data, error }, dres] = await Promise.all([
+    supabase.from("assets").select("*").eq("section", sec.id).is("disposed_at", null).order("inv_no"),
+    supabase.from("asset_disposals").select("*").eq("section", sec.id).order("disposal_date", { ascending: false }).order("created_at", { ascending: false }),
+  ]);
   const box = document.getElementById("mjBox"); if (!box) return;
   if (error) { box.innerHTML = `<div class="empty">Chyba načtení: ${esc(error.message)}</div>`; return; }
+  disposals = dres.data || [];
+  const dn = document.getElementById("mjDispN"); if (dn) dn.textContent = disposals.length ? `(${disposals.length})` : "";
   rows = data.sort((a, b) => a.inv_no.localeCompare(b.inv_no, "cs", { numeric: true })); draw();
 }
 
@@ -108,6 +123,50 @@ function draw() {
   box.querySelectorAll("[data-view]").forEach(b => b.onclick = () => viewPhoto(rows.find(r => r.id === b.dataset.view)));
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editLoc(b.closest("td"), rows.find(r => r.id === b.dataset.edit)));
   scrollTo(0, y); // překreslení seznamu nesmí posunout stránku
+}
+
+// ---------- Přidání majetku ----------
+function openAddForm() {
+  const panel = document.getElementById("mjPanel");
+  const locs = [...new Set(rows.map(r => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs"));
+  panel.innerHTML = `<div class="res-card mj-form">
+    <h3 class="ob-h3">Přidat majetek – ${esc(sec.name)}</h3>
+    <div class="sk-grid">
+      <label>Inventární číslo *<input id="aInv" placeholder="např. S 26/0101"></label>
+      <label>Popis *<input id="aDesc"></label>
+      <label>Výrobní číslo<input id="aSn"></label>
+      <label>Umístění<input id="aLoc" list="mjAddLocs"></label>
+    </div>
+    <datalist id="mjAddLocs">${locs.map(l => `<option value="${esc(l)}">`).join("")}</datalist>
+    <p class="f-note">Fotku přidáte po uložení ikonou 📷 u nové položky v seznamu.</p>
+    <div class="auth-msg" id="aMsg"></div>
+    <button type="button" class="btn-save" id="aSave">Uložit do majetku</button> <button type="button" class="btn-logout" id="aCancel">Zrušit</button>
+  </div>`;
+  panel.scrollIntoView({ block: "start", behavior: "smooth" });
+  const $ = id => document.getElementById(id);
+  $("aInv").focus();
+  $("aCancel").onclick = () => { panel.innerHTML = ""; };
+  $("aSave").onclick = async () => {
+    const inv = $("aInv").value.trim().replace(/\s+/g, " "), desc = $("aDesc").value.trim();
+    if (!inv || !desc) { $("aMsg").textContent = "Vyplňte inventární číslo a popis."; return; }
+    if (rows.some(r => norm(r.inv_no) === norm(inv))) { $("aMsg").textContent = `Inventární číslo ${inv} už v této sekci je.`; return; }
+    $("aSave").disabled = true;
+    const { data, error } = await supabase.from("assets").insert({ section: sec.id, inv_no: inv, description: desc, serial: $("aSn").value.trim() || null, location: $("aLoc").value.trim() || null }).select().single();
+    if (error) { $("aSave").disabled = false; $("aMsg").textContent = error.code === "23505" ? `Inventární číslo ${inv} už v této sekci existuje (možná mezi vyřazeným majetkem).` : "Uložení se nepodařilo: " + error.message; return; }
+    panel.innerHTML = `<div class="mj-ok-msg">✓ Přidáno: <b>${esc(inv)}</b> – ${esc(desc)}</div>`;
+    await load();
+    document.querySelector(`tr[data-id="${data.id}"]`)?.scrollIntoView({ block: "center" });
+    document.querySelector(`tr[data-id="${data.id}"]`)?.classList.add("mj-new");
+  };
+}
+
+function showDisposals() {
+  const panel = document.getElementById("mjPanel");
+  panel.innerHTML = `<div class="res-card mj-form"><h3 class="ob-h3">Vyřazený majetek – ${esc(sec.name)}</h3>${disposalsHtml(disposals)}
+    <button type="button" class="btn-logout" id="dlClose">Zavřít</button></div>`;
+  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec));
+  document.getElementById("dlClose").onclick = () => { panel.innerHTML = ""; };
+  panel.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 function editLoc(td, r) {

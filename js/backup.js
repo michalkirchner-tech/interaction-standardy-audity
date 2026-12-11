@@ -15,14 +15,14 @@ const AREAS = [
   { id: "skoleni", name: "Školení", tables: [["training_courses", "id"], ["training_dealers", "id"], ["training_sites", "id"], ["training_people", "id"], ["training_records", "person_id,course_id"]] },
   { id: "stredisko", name: "Středisko 104 (obrat, náklady, plány, párování)", tables: [["rev_years", "year,service"], ["rev_items", "id"], ["cost_plans", "year"], ["cost_items", "id"], ["pair_groups", "id"]] },
   { id: "sklad93", name: "Sklad 93 (sjetiny a výdejky)", tables: [["sklad93_snapshots", "id"], ["sklad93_items", "id"], ["sklad93_issues", "id"], ["sklad93_issue_items", "id"]] },
-  { id: "majetek", name: "Majetek (bez fotek)", tables: [["assets", "id"]] },
+  { id: "majetek", name: "Majetek (bez fotek)", tables: [["asset_disposals", "id"], ["assets", "id"]] },
   { id: "inactive", name: "Neaktivní zákazníci", tables: [["inactive_customers", "brand,cust_key"]], insertOnly: true },
   { id: "users", name: "Uživatelé (profily – jen pro informaci)", tables: [["profiles", "id"]], noRestore: true },
 ];
 const TNAME = { kpi_partners: "partneři", kpi_targets: "cíle", kpi_branches: "pobočky", kpi_painters: "lakýrníci", kpi_entries: "zápisy", kpi_requests: "odkazy / žádosti",
   training_courses: "kurzy", training_dealers: "dealeři", training_sites: "pobočky Stellantis", training_people: "lidé", training_records: "absolvovaná školení",
   rev_years: "roční obrat a plány", rev_items: "položky obratu", cost_plans: "plány spotřeby", cost_items: "výdejky nákladů", pair_groups: "skupiny párování",
-  assets: "položky majetku", sklad93_snapshots: "sjetiny skladu", sklad93_items: "položky sjetin", sklad93_issues: "výdejky skladu 93", sklad93_issue_items: "položky výdejek",
+  assets: "položky majetku", asset_disposals: "protokoly o vyřazení", sklad93_snapshots: "sjetiny skladu", sklad93_items: "položky sjetin", sklad93_issues: "výdejky skladu 93", sklad93_issue_items: "položky výdejek",
   inactive_customers: "neaktivní zákazníci", profiles: "profily uživatelů" };
 const pkOf = (row, pk) => pk.split(",").map(k => String(row[k])).join("|");
 
