@@ -169,8 +169,10 @@ export function disposalsHtml(all) {
   if (!list.length) return `<div class="empty">V této sekci zatím nebylo nic vyřazeno.</div>`;
   return `<div class="mj-wrap"><table class="res-table mj-dtable"><thead><tr><th>Protokol</th><th>Datum</th><th>Důvod</th><th>Navrhuje</th><th>Vybavení</th><th></th></tr></thead><tbody>
   ${list.map(d => `<tr><td><b>${esc(d.number)}</b></td><td>${czDate(d.disposal_date)}</td><td>${esc(RN[d.reason] || d.reason)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ""}</td>
-    <td>${esc(d.proposer)}</td><td>${d.items.map(i => `<div>${esc(i.inv_no)} · ${esc(i.description)}</div>`).join("")}</td>
-    <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="1">PDF s fotkami</button><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="0">PDF bez fotek</button></td></tr>`).join("")}</tbody></table></div>`;
+    <td>${esc(d.proposer)}</td><td>${d.items.map(i => i.restored_at
+      ? `<div class="mj-restored">${esc(i.inv_no)} · ${esc(i.description)} <small>– vráceno do majetku ${czDate(i.restored_at)}</small></div>`
+      : `<div class="mj-ditem">${esc(i.inv_no)} · ${esc(i.description)} <button type="button" class="mj-restore" data-restore="${d.id}" data-item="${i.id}" title="Vrátit tuto položku zpět do majetku">↩ Vrátit</button></div>`).join("")}</td>
+    <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="1">PDF s fotkami</button><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="0">PDF bez fotek</button>${d.items.filter(i => !i.restored_at).length > 1 ? `<button type="button" class="btn-logout" data-restore="${d.id}">↩ Vrátit vše</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 export function proposalsHtml(all) {
@@ -180,4 +182,17 @@ export function proposalsHtml(all) {
   ${list.map(d => `<tr><td><b>${esc(d.proposal_number)}</b></td><td>${czDate(d.proposed_on)}</td><td>${esc(RN[d.reason] || d.reason)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ""}</td>
     <td>${esc(d.proposer)}</td><td>${d.items.map(i => `<div>${esc(i.inv_no)} · ${esc(i.description)}</div>`).join("")}</td>
     <td class="sk-act"><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="1">PDF s fotkami</button><button type="button" class="btn-logout" data-dpdf="${d.id}" data-ph="0">PDF bez fotek</button><button type="button" class="btn-save" data-approve="${d.id}">✓ Schválit a vyřadit</button><button type="button" class="btn-del" data-cancelp="${d.id}">Zrušit návrh</button></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+// Vrácení z vyřazení zpět do majetku (protokol zůstává v historii, u položky se zapíše datum vrácení)
+export async function restoreItems(d, itemIds) {
+  const ids = itemIds.filter(id => d.items.some(i => i.id === id && !i.restored_at));
+  if (!ids.length) return d;
+  const { error } = await supabase.from("assets").update({ disposed_at: null, disposal_id: null, updated_at: new Date().toISOString() }).in("id", ids);
+  if (error) throw error;
+  const now = new Date().toISOString();
+  const items = d.items.map(i => ids.includes(i.id) ? { ...i, restored_at: now } : i);
+  const { data, error: e2 } = await supabase.from("asset_disposals").update({ items }).eq("id", d.id).select().single();
+  if (e2) throw e2;
+  return data;
 }

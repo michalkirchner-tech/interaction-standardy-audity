@@ -1081,3 +1081,6 @@ tr.mj-lent .mj-loanbtn { background: #fff; border-color: #888; color: #333; }
 .mj-actions .mj-prop { border-color: #c77700; color: #a86500; }
 .mj-actions .mj-haspro { background: #fff3d6; border-color: #c77700; }
 .mj-propbadge { margin-top: 4px; font-size: .82rem; color: #8a5a00; background: #fff3d6; border: 1px solid #f0c060; border-radius: 6px; padding: 3px 8px; display: inline-block; }
+.mj-ditem { margin: 2px 0; }
+.mj-restore { border: 1px solid #9cc9ad; background: #eef8f1; color: #1d7a45; border-radius: 6px; padding: 1px 8px; font-size: .78rem; cursor: pointer; margin-left: 4px; }
+.mj-restored { color: #999; margin: 2px 0; } .mj-restored small { color: #1d7a45; }

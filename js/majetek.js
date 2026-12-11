@@ -1,6 +1,6 @@
 // Majetek – evidence svěřených předmětů po sekcích: inv. číslo, popis, výrobní číslo, umístění (lze upravit) a fotka
 import { supabase } from "./supabase.js?v=20261209b";
-import { openDisposalForm, disposalsHtml, proposalsHtml, printDisposal, approveProposal, cancelProposal } from "./majetek-vyrazeni.js?v=20261211c";
+import { openDisposalForm, disposalsHtml, proposalsHtml, printDisposal, approveProposal, cancelProposal, restoreItems } from "./majetek-vyrazeni.js?v=20261211d";
 
 const BUCKET = "asset-photos";
 const MAX_SIDE = 1200, QUALITY = 0.6, THUMB = 96, THUMB_Q = 0.55;
@@ -251,6 +251,15 @@ function showDisposals() {
   panel.innerHTML = `<div class="res-card mj-form"><h3 class="ob-h3">Vyřazený majetek – ${esc(sec.name)}</h3>${disposalsHtml(disposals)}
     <button type="button" class="btn-logout" id="dlClose">Zavřít</button></div>`;
   panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec, b.dataset.ph === "1"));
+  panel.querySelectorAll("[data-restore]").forEach(b => b.onclick = async () => {
+    const d = disposals.find(x => x.id === b.dataset.restore);
+    const ids = b.dataset.item ? [b.dataset.item] : d.items.filter(i => !i.restored_at).map(i => i.id);
+    const what = b.dataset.item ? `položku ${d.items.find(i => i.id === b.dataset.item).inv_no}` : pocet(ids.length);
+    if (!confirm(`Vrátit ${what} zpět do majetku?\n\nProtokol ${d.number} zůstane v historii, u položky se zapíše, že byla vrácena.`)) return;
+    b.disabled = true;
+    try { await restoreItems(d, ids); await load(); showDisposals(); }
+    catch (e) { alert("Vrácení se nepodařilo: " + e.message); b.disabled = false; }
+  });
   document.getElementById("dlClose").onclick = () => { panel.innerHTML = ""; };
   panel.scrollIntoView({ block: "start", behavior: "smooth" });
 }
