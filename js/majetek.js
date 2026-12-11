@@ -1,6 +1,6 @@
 // Majetek – evidence svěřených předmětů po sekcích: inv. číslo, popis, výrobní číslo, umístění (lze upravit) a fotka
 import { supabase } from "./supabase.js?v=20261209b";
-import { openDisposalForm, disposalsHtml, printDisposal } from "./majetek-vyrazeni.js?v=20261211a";
+import { openDisposalForm, disposalsHtml, proposalsHtml, printDisposal, approveProposal, cancelProposal } from "./majetek-vyrazeni.js?v=20261211b";
 
 const BUCKET = "asset-photos";
 const MAX_SIDE = 1200, QUALITY = 0.6, THUMB = 96, THUMB_Q = 0.55;
@@ -60,6 +60,8 @@ export async function renderMajetekSection(app, s) {
         <p>Umístění upravíte kliknutím na ✎. Fotku pořídíte ikonou 📷 (nebo vložíte ze souboru 🖼); kliknutím na náhled se zvětší.</p></div></div>
       <div class="mj-actions">
         <button type="button" class="btn-save" id="mjAdd">+ Přidat majetek</button>
+        <button type="button" class="btn-logout mj-prop" id="mjPropose">📝 Návrh na vyřazení</button>
+        <button type="button" class="btn-logout" id="mjPropList">Návrhy ke schválení <span id="mjPropN"></span></button>
         <button type="button" class="btn-logout mj-rm" id="mjRemove">− Odebrat z majetku</button>
         <button type="button" class="btn-logout" id="mjDispList">📄 Vyřazený majetek <span id="mjDispN"></span></button>
       </div>
@@ -72,6 +74,8 @@ export async function renderMajetekSection(app, s) {
   document.getElementById("mjAdd").onclick = openAddForm;
   document.getElementById("mjRemove").onclick = () => openDisposalForm(document.getElementById("mjPanel"), { sec, rows, onDone: async () => { await load(); showDisposals(); } });
   document.getElementById("mjDispList").onclick = showDisposals;
+  document.getElementById("mjPropose").onclick = () => openDisposalForm(document.getElementById("mjPanel"), { sec, rows, mode: "navrh", onDone: async () => { await load(); showProposals(); } });
+  document.getElementById("mjPropList").onclick = showProposals;
   await load();
   if (back) {
     scrollTo(0, back.y || 0);
@@ -103,7 +107,9 @@ async function load() {
       loans.push(...(l || []));
     }
   }
-  const dn = document.getElementById("mjDispN"); if (dn) dn.textContent = disposals.length ? `(${disposals.length})` : "";
+  const nd = disposals.filter(d => d.status !== "navrh").length, np = disposals.length - nd;
+  const dn = document.getElementById("mjDispN"); if (dn) dn.textContent = nd ? `(${nd})` : "";
+  const pn = document.getElementById("mjPropN"); if (pn) { pn.textContent = np ? `(${np})` : ""; pn.parentElement.classList.toggle("mj-haspro", !!np); }
   rows = data.sort((a, b) => a.inv_no.localeCompare(b.inv_no, "cs", { numeric: true })); draw();
 }
 
@@ -124,7 +130,7 @@ function draw() {
           ? `<button type="button" class="mj-thumb" data-view="${r.id}" title="Zvětšit fotku"><img src="${esc(r.photo_thumb)}" alt="Fotka ${esc(r.inv_no)}"></button>`
           : `<button type="button" class="mj-cam" data-cam="${r.id}" title="Vyfotit">📷</button><button type="button" class="mj-cam mj-gal" data-gal="${r.id}" title="Vložit fotku ze souboru / galerie">🖼</button>`}</td>
         <td class="mj-inv">${esc(r.inv_no)}</td>
-        <td>${esc(r.description)}${ln ? `<div class="mj-loanbadge">Půjčeno: <b>${esc(ln.borrower)}</b>${ln.customer ? ` → ${esc(ln.customer)}` : ""} · od ${czD(ln.loaned_at)}</div>` : ""}${sec.loans ? `<div><button type="button" class="mj-loanbtn" data-loan="${r.id}">🔁 Půjčovna</button></div>` : ""}</td>
+        <td>${esc(r.description)}${r.proposal_id ? `<div class="mj-propbadge">📝 Návrh na vyřazení ${esc(disposals.find(d => d.id === r.proposal_id)?.proposal_number || "")}</div>` : ""}${ln ? `<div class="mj-loanbadge">Půjčeno: <b>${esc(ln.borrower)}</b>${ln.customer ? ` → ${esc(ln.customer)}` : ""} · od ${czD(ln.loaned_at)}</div>` : ""}${sec.loans ? `<div><button type="button" class="mj-loanbtn" data-loan="${r.id}">🔁 Půjčovna</button></div>` : ""}</td>
         <td class="mj-sn">${esc(r.serial || "")}</td>
         <td class="mj-loc"><span>${r.location ? esc(r.location) : `<span class="muted">neuvedeno</span>`}</span> <button type="button" class="mj-edit" data-edit="${r.id}" title="Upravit umístění">✎</button></td>
       </tr>`; }).join("")}</tbody></table></div>`;
@@ -216,6 +222,28 @@ function openLoan(r) {
       loans.unshift(data); close(); draw();
     };
   }
+}
+
+function showProposals() {
+  const panel = document.getElementById("mjPanel");
+  panel.innerHTML = `<div class="res-card mj-form"><h3 class="ob-h3">Návrhy na vyřazení – ${esc(sec.name)}</h3>
+    <p class="f-note">Po schválení se z návrhu stane vyřazovací protokol (nové číslo V/…), položky zmizí z majetku a zůstanou v historii vyřazených.</p>
+    ${proposalsHtml(disposals)}<button type="button" class="btn-logout" id="plClose">Zavřít</button></div>`;
+  panel.querySelectorAll("[data-dpdf]").forEach(b => b.onclick = () => printDisposal(disposals.find(d => d.id === b.dataset.dpdf), sec));
+  panel.querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
+    const d = disposals.find(x => x.id === b.dataset.approve);
+    if (!confirm(`Schválit návrh ${d.proposal_number} a vyřadit ${pocet(d.items.length)}?\n\nPoložky zmizí z majetku a vytvoří se vyřazovací protokol (PDF).`)) return;
+    b.disabled = true;
+    try { const upd = await approveProposal(d); await printDisposal(upd, sec); await load(); showDisposals(); }
+    catch (e) { alert("Schválení se nepodařilo: " + e.message); b.disabled = false; }
+  });
+  panel.querySelectorAll("[data-cancelp]").forEach(b => b.onclick = async () => {
+    const d = disposals.find(x => x.id === b.dataset.cancelp);
+    if (!confirm(`Zrušit návrh ${d.proposal_number}?\n\nPoložky zůstanou v majetku a označení „Návrh na vyřazení“ zmizí.`)) return;
+    try { await cancelProposal(d); await load(); showProposals(); } catch (e) { alert("Zrušení se nepodařilo: " + e.message); }
+  });
+  document.getElementById("plClose").onclick = () => { panel.innerHTML = ""; };
+  panel.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 function showDisposals() {
