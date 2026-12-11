@@ -38,19 +38,41 @@ export async function renderMajetekHome(app, attachTilt) {
 
 // ---------- Sekce ----------
 let rows = [], sec = null, q = "";
+// Pozice v seznamu se pamatuje (telefon při focení někdy aplikaci znovu načte – pak se vrátíme na stejné místo)
+const POS_KEY = "ia-mj-pos";
+const getPos = () => { try { return JSON.parse(sessionStorage.getItem(POS_KEY) || "null"); } catch { return null; } };
+const setPos = extra => { try { const o = { ...(getPos() || {}), hash: location.hash, y: Math.round(scrollY), q, ...extra }; sessionStorage.setItem(POS_KEY, JSON.stringify(o)); } catch {} };
+let scrollT = null;
+addEventListener("scroll", () => { if (!sec || location.hash !== "#majetek-" + sec.id) return; clearTimeout(scrollT); scrollT = setTimeout(() => setPos(), 250); }, { passive: true });
 export async function renderMajetekSection(app, s) {
-  sec = s; q = "";
+  sec = s;
+  const saved = getPos();
+  const back = saved && saved.hash === "#majetek-" + s.id ? saved : null;
+  q = back?.q || "";
   document.title = `${s.name} | INTERACTION`;
   app.innerHTML = `
     <section class="brand-page wide-page">
       <a class="back" href="#majetek">← Zpět na majetek</a>
       <div class="brand-head brand-head-plain"><div><h2>${esc(s.name)}</h2>
         <p>Umístění upravíte kliknutím na ✎. Fotku pořídíte ikonou 📷 (nebo vložíte ze souboru 🖼); kliknutím na náhled se zvětší.</p></div></div>
-      <div class="ob-top"><input id="mjQ" class="mj-search" type="search" placeholder="Hledat inv. číslo, popis, výrobní číslo, umístění…"></div>
+      <div class="ob-top"><input id="mjQ" class="mj-search" type="search" placeholder="Hledat inv. číslo, popis, výrobní číslo, umístění…" value="${esc(q)}"></div>
+      <div id="mjNote"></div>
       <div id="mjBox"><div class="empty">Načítám…</div></div>
     </section>`;
-  document.getElementById("mjQ").oninput = e => { q = e.target.value; draw(); };
+  document.getElementById("mjQ").oninput = e => { q = e.target.value; draw(); setPos(); };
   await load();
+  if (back) {
+    scrollTo(0, back.y || 0);
+    // čekali jsme na fotku, ale stránka se mezitím znovu načetla → fotka se nepřenesla
+    if (back.wait) {
+      const r = rows.find(x => x.id === back.wait);
+      const n = document.getElementById("mjNote");
+      if (r && n) n.innerHTML = `<div class="mj-warn">Telefon při focení aplikaci znovu načetl, takže se fotka k položce <b>${esc(r.inv_no)}</b> nepřenesla. Zkuste to znovu, nebo fotku vložte z galerie tlačítkem 🖼 (fotka už je v telefonu uložená). <button type="button" class="btn-logout" id="mjNoteX">OK</button></div>`;
+      document.getElementById("mjNoteX")?.addEventListener("click", () => { n.innerHTML = ""; });
+      document.querySelector(`tr[data-id="${back.wait}"]`)?.scrollIntoView({ block: "center" });
+      setPos({ wait: null });
+    }
+  }
 }
 
 async function load() {
@@ -62,6 +84,7 @@ async function load() {
 
 function draw() {
   const box = document.getElementById("mjBox"); if (!box) return;
+  const y = scrollY;
   if (!rows.length) { box.innerHTML = `<div class="empty">V této sekci zatím nejsou žádné položky.</div>`; return; }
   const nq = norm(q);
   const list = nq ? rows.filter(r => norm([r.inv_no, r.description, r.serial, r.location].join(" ")).includes(nq)) : rows;
@@ -69,7 +92,7 @@ function draw() {
   box.innerHTML = `
     <p class="f-note">${pocet(rows.length)}${nq ? ` · zobrazeno ${list.length}` : ""} · ${rows.filter(r => r.photo_path).length} s fotkou</p>
     <datalist id="mjLocs">${locs.map(l => `<option value="${esc(l)}">`).join("")}</datalist>
-    <div class="table-wrap"><table class="res-table mj-table">
+    <div class="mj-wrap"><table class="res-table mj-table">
       <thead><tr><th>Foto</th><th>Inv. číslo</th><th>Popis</th><th>Výrobní číslo</th><th>Umístění</th></tr></thead>
       <tbody>${list.map(r => `<tr data-id="${r.id}">
         <td class="mj-ph">${r.photo_thumb
@@ -84,6 +107,7 @@ function draw() {
   box.querySelectorAll("[data-gal]").forEach(b => b.onclick = () => pickPhoto(b.dataset.gal, true));
   box.querySelectorAll("[data-view]").forEach(b => b.onclick = () => viewPhoto(rows.find(r => r.id === b.dataset.view)));
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editLoc(b.closest("td"), rows.find(r => r.id === b.dataset.edit)));
+  scrollTo(0, y); // překreslení seznamu nesmí posunout stránku
 }
 
 function editLoc(td, r) {
@@ -109,8 +133,10 @@ const mkPicker = cam => { const i = document.createElement("input"); i.type = "f
 let camPick = null, galPick = null, target = null;
 function pickPhoto(id, fromGallery) {
   if (!camPick) { camPick = mkPicker(true); galPick = mkPicker(false);
+    [camPick, galPick].forEach(p => p.addEventListener("cancel", () => { target = null; setPos({ wait: null }); }));
     [camPick, galPick].forEach(p => p.addEventListener("change", () => { const f = p.files?.[0]; p.value = ""; usePhoto(f, p === galPick); })); }
   target = id;
+  setPos({ wait: fromGallery ? null : id });
   const p = fromGallery ? galPick : camPick; p.value = ""; p.click();
 }
 function loadImg(file) {
@@ -128,6 +154,7 @@ async function shrink(file) {
 }
 async function usePhoto(file, fromGallery) {
   const id = target; target = null;
+  setPos({ wait: null });
   const r = rows.find(x => x.id === id);
   if (!file || !r) return;
   if (file.type && !file.type.startsWith("image/")) { alert("Vybraný soubor není obrázek."); return; }
