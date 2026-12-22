@@ -2,7 +2,9 @@
 import { supabase } from "./supabase.js?v=20261209b";
 import { printHtml, writeBook, XS } from "./obrat-out.js?v=20261204e";
 import { loadPairGroups, pairSelectHtml, pairTag, openPairing } from "./parovani.js?v=20261210a";
-import { openImport } from "./naklady-import.js?v=20261222a";
+import { openImport, openLinesImport, showLines } from "./naklady-import.js?v=20261222b";
+let lineDocs = new Set();
+async function loadLineDocs() { const { data } = await supabase.from("cost_line_docs").select("doc_no"); lineDocs = new Set((data || []).map(d => d.doc_no)); }
 let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -51,7 +53,7 @@ export async function renderNaklady(app) {
         <p>Spotřeba materiálu podle výdejek – školení, testování, předváděčky, ostatní. Vidí jen administrátor.</p></div></div>
       <div id="nkBox"><div class="empty">Načítám…</div></div>
     </section>`;
-  try { [items, plans, pgroups] = await Promise.all([loadCosts(), loadCostPlans(), loadPairGroups().catch(() => [])]); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
+  try { [items, plans, pgroups] = await Promise.all([loadCosts(), loadCostPlans(), loadPairGroups().catch(() => []), loadLineDocs().catch(() => {})]); } catch (e) { document.getElementById("nkBox").innerHTML = `<div class="empty">Chyba načtení: ${esc(e.message)}</div>`; return; }
   if (!items.some(i => i.year === year) && items.length) year = Math.max(...items.map(i => i.year));
   draw();
 }
@@ -77,6 +79,7 @@ function draw() {
       <span class="ob-exp"><button type="button" class="btn-logout" id="nkPdf">⬇ PDF</button><button type="button" class="btn-logout" id="nkXls">⬇ Excel</button></span>
       <button type="button" class="btn-logout" id="nkPlanBtn">✎ Upravit plán ${year}</button>
       <button type="button" class="btn-logout" id="nkAddPaid" title="Materiál, který je ve spotřebě, ale je uhrazený – odečte se od spotřeby">+ Uhrazený materiál</button>
+      <button type="button" class="btn-logout" id="nkImpL" title="Načíst jednotlivé položky výdejek ze souboru Položky zboží (xlsx)">📦 Import položek zboží</button>
       <button type="button" class="btn-logout" id="nkImp" title="Načíst výdejky ze souboru xlsx od účtárny">📥 Import z účtárny</button>
       <button type="button" class="btn-save ob-addbtn" id="nkAdd">+ Přidat výdejku</button>
     </div>
@@ -104,6 +107,7 @@ function draw() {
   document.getElementById("nkAdd").onclick = () => { editId = null; form(); };
   document.getElementById("nkAddPaid").onclick = () => { editId = null; form("uhrazeno"); };
   document.getElementById("nkPlanBtn").onclick = planForm;
+  document.getElementById("nkImpL").onclick = () => { editId = null; openLinesImport(document.getElementById("nkForm"), items, async () => { await loadLineDocs(); draw(); }); };
   document.getElementById("nkImp").onclick = () => { editId = null; openImport(document.getElementById("nkForm"), items, CATS, year, (recs, y) => { items = items.concat(recs); year = y; draw(); }); };
   document.getElementById("nkPdf").onclick = exportPdf;
   document.getElementById("nkXls").onclick = exportXls;
@@ -129,12 +133,13 @@ function list() {
     <div class="ob-tw"><table class="res-table ob-table"><thead><tr><th>Měsíc</th><th>Skupina</th><th>Zákazník / popis</th><th>Název akce</th><th>Výdejka</th><th class="num">Částka (Kč)</th><th>Párování</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr class="${[i.id === editId ? "ob-edit" : "", isOther(i) ? "nk-other" : "", isPaid(i) ? "nk-paid" : ""].join(" ").trim()}"><td>${MONTHS[i.month - 1]}</td>
       <td><span class="ob-dot" style="background:${CV[i.category].color}"></span>${CV[i.category].name}</td>
-      <td>${isEntry(i) ? `<span class="nk-tag nk-tag-paid">Uhrazený materiál</span>` : i.paid ? `<span class="nk-tag nk-tag-paid">Uhrazeno</span>` : ""}${isOther(i) ? `<span class="nk-tag nk-tag-other">Patří: ${esc(i.other_center)}</span>` : ""}${esc(i.customer || "")}${i.note ? `<div class="ob-note">${esc(i.note)}</div>` : ""}</td><td>${esc(i.action || "")}</td><td>${esc(i.doc_no || "")}</td>
+      <td>${isEntry(i) ? `<span class="nk-tag nk-tag-paid">Uhrazený materiál</span>` : i.paid ? `<span class="nk-tag nk-tag-paid">Uhrazeno</span>` : ""}${isOther(i) ? `<span class="nk-tag nk-tag-other">Patří: ${esc(i.other_center)}</span>` : ""}${esc(i.customer || "")}${i.note ? `<div class="ob-note">${esc(i.note)}</div>` : ""}</td><td>${esc(i.action || "")}</td><td>${i.doc_no && lineDocs.has(i.doc_no) ? `<button type="button" class="nl-doc" data-ln="${i.id}" title="Zobrazit položky výdejky">📄 ${esc(i.doc_no)}</button>` : esc(i.doc_no || "")}</td>
       <td class="num">${isEntry(i) ? `<b class="ob-ok">−${kc2(i.amount)}</b>` : kc2(i.amount)}</td>
       <td class="pv-cell">${pgroups.length ? (pairTag(i, "cost", pgroups) || `<button type="button" class="pv-pairbtn" data-pair="${i.id}" title="Spárovat s ${"obratem"}">🔗 spárovat</button>`) : ""}</td>
       <td class="ob-act">${isEntry(i) ? "" : `<button type="button" class="btn-logout${isOther(i) ? " nk-on" : ""}" data-oc="${i.id}" title="${isOther(i) ? "Změnit / zrušit středisko" : "Patří jinému středisku"}">⇄</button>`}<button type="button" class="btn-logout" data-ed="${i.id}" title="Upravit">✎</button><button type="button" class="btn-del" data-dl="${i.id}" title="Smazat">✕</button></td></tr>`).join("")}
     </tbody></table></div>` : `<div class="empty">Žádná výdejka neodpovídá filtru.</div>`;
   document.querySelectorAll("#nkList [data-pair]").forEach(b => b.onclick = () => openPairing(items.find(x => x.id === b.dataset.pair), "cost"));
+  document.querySelectorAll("#nkList [data-ln]").forEach(b => b.onclick = () => showLines(items.find(x => x.id === b.dataset.ln)));
   document.querySelectorAll("#nkList [data-ed]").forEach(b => b.onclick = () => { editId = b.dataset.ed; form(); });
   document.querySelectorAll("#nkList [data-oc]").forEach(b => b.onclick = async () => {
     const i = items.find(x => x.id === b.dataset.oc);

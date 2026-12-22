@@ -1088,3 +1088,12 @@ tr.mj-lent .mj-loanbtn { background: #fff; border-color: #888; color: #333; }
 .nk-imp-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 8px;padding:10px 12px;background:#f4f5f7;border-radius:10px;font-size:14px}
 .nk-imp .ob-table select{font:inherit;padding:2px 4px}
 .nk-imp #niSave{margin-right:8px}
+/* položky výdejky */
+.nl-ov{position:fixed;inset:0;background:rgba(20,20,20,.45);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.nl-box{background:#fff;border-radius:14px;max-width:900px;width:100%;padding:22px 24px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.nl-box h3{margin:0 0 4px}
+.nl-meta{margin:0 0 12px}
+.nl-x{position:absolute;top:12px;right:12px;border:0;background:#f1f2f4;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:15px}
+.nl-x:hover{background:#e4e6ea}
+.nl-box tfoot td{border-top:2px solid #ddd}
+.nl-doc{border:0;background:none;padding:0;font:inherit;color:#0D4798;text-decoration:underline;cursor:pointer;white-space:nowrap}

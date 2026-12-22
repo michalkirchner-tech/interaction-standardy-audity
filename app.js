@@ -2,14 +2,14 @@
 import { supabase, getProfile } from "./js/supabase.js?v=20261209b";
 import { exportPdf, exportXlsx } from "./js/export.js?v=20261209b";
 import { registerSW, canInstall, install, onInstallChange, offerInstall } from "./js/pwa.js?v=20261209b";
-import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261211e";
+import { renderBackups, backupReminderHtml } from "./js/backup.js?v=20261222a";
 import { renderUsers } from "./js/users.js?v=20261211b";
 import { openGallery } from "./js/gallery.js?v=20261209b";
 import { openPreview } from "./js/preview.js?v=20261209b";
 import { renderMultibrand } from "./js/multibrand.js?v=20261209b";
 import { renderKpi } from "./js/kpi.js?v=20261209b";
 import { renderObrat } from "./js/obrat.js?v=20261207d";
-import { renderNaklady } from "./js/naklady.js?v=20261222a";
+import { renderNaklady } from "./js/naklady.js?v=20261222b";
 import { renderStredisko } from "./js/stredisko.js?v=20261210c";
 import { SECTIONS as MJ_SECTIONS, renderMajetekHome, renderMajetekSection } from "./js/majetek.js?v=20261211i";
 import { renderSklad93 } from "./js/sklad93.js?v=20261211e";
