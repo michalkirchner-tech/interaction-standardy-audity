@@ -1,5 +1,6 @@
 // Zálohy dat – jen pro administrátora
 import { supabase } from "./supabase.js?v=20261209b";
+import { downloadPhotoBackup } from "./backup-photos.js?v=20261222a";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const BRAND = { arval: "Arval", stellantis: "Stellantis", mitsubishi: "Mitsubishi", hyundai: "Hyundai" };
@@ -17,13 +18,14 @@ const AREAS = [
   { id: "sklad93", name: "Sklad 93 (sjetiny a výdejky)", tables: [["sklad93_snapshots", "id"], ["sklad93_items", "id"], ["sklad93_issues", "id"], ["sklad93_issue_items", "id"]] },
   { id: "majetek", name: "Majetek (bez fotek)", tables: [["asset_disposals", "id"], ["assets", "id"], ["asset_loans", "id"]] },
   { id: "inactive", name: "Neaktivní zákazníci", tables: [["inactive_customers", "brand,cust_key"]], insertOnly: true },
+  { id: "historie", name: "Historie změn auditů (jen pro informaci)", tables: [["audits_history", "id"]], noRestore: true, noRestoreText: "Historie změn je jen záznam o tom, kdo kdy co v auditu změnil. Slouží jako archiv, proto se z této zálohy neobnovuje." },
   { id: "users", name: "Uživatelé (profily – jen pro informaci)", tables: [["profiles", "id"]], noRestore: true },
 ];
 const TNAME = { kpi_partners: "partneři", kpi_targets: "cíle", kpi_branches: "pobočky", kpi_painters: "lakýrníci", kpi_entries: "zápisy", kpi_requests: "odkazy / žádosti",
   training_courses: "kurzy", training_dealers: "dealeři", training_sites: "pobočky Stellantis", training_people: "lidé", training_records: "absolvovaná školení",
   rev_years: "roční obrat a plány", rev_items: "položky obratu", cost_plans: "plány spotřeby", cost_items: "výdejky nákladů", cost_lines: "položky výdejek nákladů", pair_groups: "skupiny párování",
   assets: "položky majetku", asset_disposals: "protokoly o vyřazení", asset_loans: "půjčovna", sklad93_snapshots: "sjetiny skladu", sklad93_items: "položky sjetin", sklad93_issues: "výdejky skladu 93", sklad93_issue_items: "položky výdejek",
-  inactive_customers: "neaktivní zákazníci", profiles: "profily uživatelů" };
+  inactive_customers: "neaktivní zákazníci", audits_history: "historie změn auditů", profiles: "profily uživatelů" };
 const pkOf = (row, pk) => pk.split(",").map(k => String(row[k])).join("|");
 
 async function loadTable(t, pk) {
@@ -99,11 +101,11 @@ export async function renderBackups(app) {
   app.innerHTML = `
     <section class="brand-page wide-page">
       <a class="back" href="#">← Zpět na úvodní stránku</a>
-      <div class="brand-head"><div class="bk-icon">💾</div><div><h2>Zálohy dat</h2><p>Stažení zálohy všech dat aplikace (audity, KPI, školení, Středisko 104, neaktivní zákazníci), obnova ze zálohy a historie změn auditů. Tuto stránku vidí jen administrátor.</p></div></div>
+      <div class="brand-head"><div class="bk-icon">💾</div><div><h2>Zálohy dat</h2><p>Stažení zálohy všech dat aplikace (audity, KPI, školení, Středisko 104, Sklad 93, majetek, neaktivní zákazníci), záloha fotek, obnova ze zálohy a historie změn auditů. Tuto stránku vidí jen administrátor.</p></div></div>
       <div class="bk-grid">
         <div class="res-card">
           <h3>1. Stáhnout zálohu</h3>
-          <p>Stáhne do jednoho souboru <b>všechna data</b>: audity (včetně kompletního formuláře), KPI, školení, Středisko 104 (obrat, náklady, plány, párování), neaktivní zákazníky a seznam uživatelů. Soubor uložte mimo aplikaci – např. na OneDrive nebo firemní disk.</p>
+          <p>Stáhne do jednoho souboru <b>všechna data</b>: audity (včetně kompletního formuláře a historie změn), KPI, školení, Středisko 104 (obrat, náklady, položky výdejek, plány, párování), Sklad 93, majetek, neaktivní zákazníky a seznam uživatelů. Fotky se zálohují zvlášť (bod 3). Soubor uložte mimo aplikaci – např. na OneDrive nebo firemní disk.</p>
           <p class="muted-cell">Standardy značek jsou součástí aplikace (uložené na GitHubu i s historií verzí), proto v záloze nejsou.</p>
           <div id="bkInfo" class="bk-info">Načítám…</div>
           <button type="button" class="btn-save" id="bkDownload">Stáhnout zálohu</button>
@@ -116,7 +118,13 @@ export async function renderBackups(app) {
         </div>
       </div>
       <div class="res-card" style="margin-top:18px">
-        <h3>3. Historie změn</h3>
+        <h3>3. Záloha fotek</h3>
+        <p>Stáhne <b>všechny fotky</b> (fotky z auditů a fotky majetku) do jednoho souboru ZIP, rozdělené do složek podle toho, odkud jsou. Datová záloha (bod 1) fotky neobsahuje, proto je dobré stáhnout i tuto – soubor uložte vedle datové zálohy.</p>
+        <div id="bkPhInfo" class="bk-info"></div>
+        <button type="button" class="btn-save" id="bkPhotos">⬇ Stáhnout zálohu fotek (ZIP)</button>
+      </div>
+      <div class="res-card" style="margin-top:18px">
+        <h3>4. Historie změn</h3>
         <p>Každé uložení, přepsání nebo smazání auditu se automaticky zaznamená. Když se něco omylem přepíše nebo smaže, můžete vrátit předchozí verzi.</p>
         <div id="bkHist"><div class="empty">Načítám…</div></div>
       </div>
@@ -133,6 +141,19 @@ export async function renderBackups(app) {
     await renderHistory(hist, refresh);
   };
   document.getElementById("bkDownload").onclick = e => downloadBackup(e.currentTarget, refresh);
+  const phInfo = document.getElementById("bkPhInfo"), PHK = "ia-photo-backup";
+  const phShow = () => { let l = null; try { l = JSON.parse(localStorage.getItem(PHK)); } catch {} phInfo.innerHTML = l ? `Poslední záloha fotek z tohoto počítače: <b>${fmt(l.at)}</b> (fotek: ${l.count}, ${(l.bytes / 1048576).toFixed(1)} MB).` : "Záloha fotek z tohoto počítače zatím nebyla stažena."; };
+  phShow();
+  document.getElementById("bkPhotos").onclick = async e => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const r = await downloadPhotoBackup(t => btn.textContent = t);
+      try { localStorage.setItem(PHK, JSON.stringify({ at: new Date().toISOString(), count: r.count, bytes: r.bytes })); } catch {}
+      phShow();
+      alert(`Záloha fotek stažena – celkem ${r.count} (${Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(", ")}), ${(r.bytes / 1048576).toFixed(1)} MB.` + (r.failed.length ? `\n\nNepodařilo se stáhnout ${r.failed.length} fotek:\n${r.failed.slice(0, 10).join("\n")}` : ""));
+    } catch (err) { alert("Zálohu fotek se nepodařilo vytvořit: " + err.message); }
+    finally { btn.disabled = false; btn.textContent = "⬇ Stáhnout zálohu fotek (ZIP)"; }
+  };
 
   document.getElementById("bkFile").onchange = async e => {
     const f = e.target.files[0], out = document.getElementById("bkRestore");
@@ -184,7 +205,7 @@ async function areaPreview(b, box, refresh) {
       return `<div class="bk-area" data-a="${a.id}"><h4>${esc(a.name)}</h4>
         <table class="bk-tbl"><thead><tr><th></th><th>v záloze</th><th>v databázi</th><th>chybí</th></tr></thead><tbody>
         ${tb.map(x => `<tr><td>${TNAME[x.t]}</td><td>${x.inB.length}</td><td>${x.cur}</td><td>${x.miss ? `<b class="c-exp">${x.miss}</b>` : 0}</td></tr>`).join("")}</tbody></table>
-        ${a.noRestore ? `<div class="muted-cell">Profily jsou svázané s přihlašovacími účty, proto se z této zálohy neobnovují (slouží jen jako přehled, kdo měl přístup).</div>`
+        ${a.noRestore ? `<div class="muted-cell">${a.noRestoreText || "Profily jsou svázané s přihlašovacími účty, proto se z této zálohy neobnovují (slouží jen jako přehled, kdo měl přístup)."}</div>`
         : `<button type="button" class="btn-save" data-run="missing" ${miss ? "" : "disabled"}>Doplnit chybějící (${miss})</button>
           ${a.insertOnly ? "" : `<button type="button" class="btn-exp" data-run="all" ${tot ? "" : "disabled"}>Přepsat stavem ze zálohy (${tot})</button>`}`}
         <div class="bk-msg"></div></div>`;
