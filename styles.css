@@ -1084,3 +1084,7 @@ tr.mj-lent .mj-loanbtn { background: #fff; border-color: #888; color: #333; }
 .mj-ditem { margin: 2px 0; }
 .mj-restore { border: 1px solid #9cc9ad; background: #eef8f1; color: #1d7a45; border-radius: 6px; padding: 1px 8px; font-size: .78rem; cursor: pointer; margin-left: 4px; }
 .mj-restored { color: #999; margin: 2px 0; } .mj-restored small { color: #1d7a45; }
+/* import spotřeby z účtárny */
+.nk-imp-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 8px;padding:10px 12px;background:#f4f5f7;border-radius:10px;font-size:14px}
+.nk-imp .ob-table select{font:inherit;padding:2px 4px}
+.nk-imp #niSave{margin-right:8px}

@@ -2,6 +2,7 @@
 import { supabase } from "./supabase.js?v=20261209b";
 import { printHtml, writeBook, XS } from "./obrat-out.js?v=20261204e";
 import { loadPairGroups, pairSelectHtml, pairTag, openPairing } from "./parovani.js?v=20261210a";
+import { openImport } from "./naklady-import.js?v=20261222a";
 let pgroups = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -76,6 +77,7 @@ function draw() {
       <span class="ob-exp"><button type="button" class="btn-logout" id="nkPdf">⬇ PDF</button><button type="button" class="btn-logout" id="nkXls">⬇ Excel</button></span>
       <button type="button" class="btn-logout" id="nkPlanBtn">✎ Upravit plán ${year}</button>
       <button type="button" class="btn-logout" id="nkAddPaid" title="Materiál, který je ve spotřebě, ale je uhrazený – odečte se od spotřeby">+ Uhrazený materiál</button>
+      <button type="button" class="btn-logout" id="nkImp" title="Načíst výdejky ze souboru xlsx od účtárny">📥 Import z účtárny</button>
       <button type="button" class="btn-save ob-addbtn" id="nkAdd">+ Přidat výdejku</button>
     </div>
     <div id="nkPlan"></div>
@@ -102,6 +104,7 @@ function draw() {
   document.getElementById("nkAdd").onclick = () => { editId = null; form(); };
   document.getElementById("nkAddPaid").onclick = () => { editId = null; form("uhrazeno"); };
   document.getElementById("nkPlanBtn").onclick = planForm;
+  document.getElementById("nkImp").onclick = () => { editId = null; openImport(document.getElementById("nkForm"), items, CATS, year, (recs, y) => { items = items.concat(recs); year = y; draw(); }); };
   document.getElementById("nkPdf").onclick = exportPdf;
   document.getElementById("nkXls").onclick = exportXls;
   if (yi.length) {
